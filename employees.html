@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - إدارة الموظفين</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --secondary: #06B6D4;
+            --bg-color: #F8FAFC;
+            --sidebar-bg: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+            --border-color: #E2E8F0;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-links::-webkit-scrollbar { width: 5px; }
+        .nav-links::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 15px; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; background-color: var(--card-bg); padding: 20px 32px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); font-weight: 700; font-size: 16px; }
+
+        .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+        .page-title h1 { font-size: 26px; margin-bottom: 8px; font-weight: 800; color: var(--text-main); }
+        .page-title p { color: var(--text-muted); font-size: 15px; font-weight: 500; }
+
+        .btn-primary { background-color: var(--primary); color: white; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 10px; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2); }
+        .btn-primary:hover { background-color: #4338CA; transform: translateY(-2px); box-shadow: 0 6px 12px rgba(79, 70, 229, 0.3); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .controls-section { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; background-color: var(--card-bg); padding: 20px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .filters { display: flex; gap: 12px; flex-wrap: wrap; }
+        .filter-btn { background-color: transparent; border: 1px solid var(--border-color); padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: 700; color: var(--text-muted); transition: all 0.3s ease; font-size: 14px; }
+        .filter-btn.active, .filter-btn:hover { background-color: var(--primary); color: white; border-color: var(--primary); }
+
+        .search-box { flex: 1; min-width: 260px; position: relative; }
+        .search-box input { width: 100%; padding: 14px 45px 14px 20px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; font-size: 15px; font-weight: 500; transition: 0.3s; background-color: #F8FAFC; }
+        .search-box input:focus { border-color: var(--primary); background-color: #FFFFFF; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .search-box i { position: absolute; right: 18px; top: 16px; color: var(--text-muted); font-size: 16px; }
+
+        .table-section { background-color: var(--card-bg); border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); padding: 24px; overflow-x: auto; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        th, td { padding: 18px 16px; text-align: right; font-size: 14px; font-weight: 600; }
+        th { color: var(--text-muted); font-weight: 700; background-color: #F1F5F9; border-bottom: 2px solid var(--border-color); white-space: nowrap; }
+        th:first-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+        th:last-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
+        td { border-bottom: 1px solid #F1F5F9; color: var(--text-main); vertical-align: middle; }
+        tbody tr { transition: background-color 0.2s ease; }
+        tbody tr:hover { background-color: #F8FAFC; }
+
+        .empty-cell { text-align: center; padding: 40px 16px; color: var(--text-muted); font-weight: 700; }
+        .empty-cell.error { color: var(--danger); }
+
+        /* عمود الراتب مخفي عن مدير القسم */
+        .hide-salary .col-salary { display: none; }
+
+        .badge { padding: 8px 14px; border-radius: 30px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+        .badge-admin { background-color: #FEF3C7; color: #B45309; }
+        .badge-manager { background-color: #E0E7FF; color: #4338CA; }
+        .badge-hr { background-color: #FCE7F3; color: #BE185D; }
+        .badge-emp { background-color: #F1F5F9; color: #475569; }
+
+        .actions-cell { display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+        .btn-icon { background: none; border: none; cursor: pointer; font-size: 18px; transition: all 0.2s ease; padding: 4px; }
+        .btn-edit { color: var(--primary); }
+        .btn-edit:hover { color: #3730A3; transform: scale(1.15); }
+        .btn-delete { color: var(--danger); }
+        .btn-delete:hover { color: #B91C1C; transform: scale(1.15); }
+
+        .modal { display: none; position: fixed; z-index: 1000; inset: 0; background-color: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px; }
+        .modal-content { background-color: var(--card-bg); padding: 32px; border-radius: 20px; width: 100%; max-width: 550px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); animation: modalFadeIn 0.3s ease; }
+        @keyframes modalFadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; }
+        .modal-header h2 { font-weight: 800; font-size: 22px; color: var(--primary); }
+        .close-btn { font-size: 26px; line-height: 1; cursor: pointer; color: var(--text-muted); transition: 0.3s; background: none; border: none; }
+        .close-btn:hover { color: var(--danger); }
+
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 700; font-size: 14px; color: #334155; }
+        .form-group input, .form-group select { width: 100%; padding: 14px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; font-size: 15px; font-weight: 500; transition: all 0.3s ease; background-color: #F8FAFC; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); background-color: #FFFFFF; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .form-group input:disabled { background-color: #F1F5F9; color: var(--text-muted); cursor: not-allowed; }
+        .field-hint { display: block; margin-top: 6px; font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+        @media (max-width: 900px) {
+            .header { padding: 16px 20px; }
+        }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="logo-container">
+            <a href="index.html" class="vexa-logo" dir="ltr">VEXA</a>
+        </div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item active"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item" id="navEssAdmin"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);">
+                    <i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-users" style="color: var(--primary); margin-left: 8px;"></i> إدارة هيكل الشركة</div>
+        </div>
+
+        <div class="page-header">
+            <div class="page-title">
+                <h1>قاعدة بيانات الموظفين</h1>
+                <p>إدارة ملفات الموظفين، الأقسام، والصلاحيات داخل المنظومة</p>
+            </div>
+            <button type="button" class="btn-primary" id="openAddModalBtn">
+                <i class="fa-solid fa-plus"></i> إضافة موظف جديد
+            </button>
+        </div>
+
+        <div class="controls-section">
+            <div class="filters">
+                <button type="button" class="filter-btn active" data-filter="all">الكل</button>
+                <button type="button" class="filter-btn" data-filter="hr">موظفي HR</button>
+                <button type="button" class="filter-btn" data-filter="manager">مديري الأقسام</button>
+                <button type="button" class="filter-btn" data-filter="employee">الموظفين</button>
+            </div>
+            <div class="search-box">
+                <i class="fa-solid fa-search"></i>
+                <input type="text" id="searchInput" placeholder="ابحث بالاسم، القسم، أو المسمى الوظيفي..." autocomplete="off" aria-label="بحث">
+            </div>
+        </div>
+
+        <div class="table-section">
+            <table>
+                <thead>
+                    <tr>
+                        <th>الاسم</th>
+                        <th>القسم</th>
+                        <th>المسمى الوظيفي</th>
+                        <th>البريد الإلكتروني</th>
+                        <th>الدور (الصلاحية)</th>
+                        <th class="col-salary">الراتب الأساسي</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="employeesTableBody" aria-live="polite">
+                    <tr><td colspan="7" class="empty-cell">جاري تحميل البيانات...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- نافذة إضافة/تعديل موظف -->
+    <div id="employeeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">إضافة موظف جديد</h2>
+                <button type="button" class="close-btn" id="closeModalBtn" aria-label="إغلاق">&times;</button>
+            </div>
+            <form id="employeeForm">
+                <input type="hidden" id="empId">
+                <div class="form-group">
+                    <label for="empName">الاسم الرباعي</label>
+                    <input type="text" id="empName" required placeholder="أدخل اسم الموظف بالكامل">
+                </div>
+                <div class="form-group">
+                    <label for="empEmail">البريد الإلكتروني (لتسجيل الدخول)</label>
+                    <input type="email" id="empEmail" required dir="ltr" placeholder="example@company.com">
+                    <small class="field-hint" id="emailHint" style="display:none;">لا يمكن تعديل البريد الإلكتروني بعد إنشاء الحساب</small>
+                </div>
+                <div class="form-group" id="passwordGroup">
+                    <label for="empPassword">كلمة المرور الابتدائية</label>
+                    <input type="password" id="empPassword" dir="ltr" placeholder="********" minlength="6">
+                    <small class="field-hint">ستُستخدم لتسجيل دخول الموظف لأول مرة فقط، ولن تُحفظ في النظام — انسخها وشاركها معه بأمان فور الإنشاء (واتساب/رسالة مباشرة).</small>
+                </div>
+                <div class="form-group">
+                    <label for="empDepartment">القسم</label>
+                    <input type="text" id="empDepartment" required placeholder="مثال: الحسابات، التسويق...">
+                </div>
+                <div class="form-group">
+                    <label for="empJobTitle">المسمى الوظيفي</label>
+                    <input type="text" id="empJobTitle" required placeholder="مثال: محاسب، مصمم جرافيك...">
+                </div>
+                <div class="form-group">
+                    <label for="empSalary">الراتب الأساسي</label>
+                    <input type="number" id="empSalary" required placeholder="0.00" min="0" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label for="empRole">الصلاحية (الدور داخل النظام)</label>
+                    <select id="empRole" required></select>
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 10px; padding: 14px; font-size: 16px;">حفظ بيانات الموظف</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="employees.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

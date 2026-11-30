@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa AI Knowledge Base - قاعدة المعرفة الذكية (RAG)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        :root {
+            --vexa-blue: #2563eb;
+            --vexa-blue-dark: #1d4ed8;
+            --vexa-turq: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-main: #f4f9fc;
+            --bg-card: #ffffff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #dbeafe;
+            --sidebar-width: 260px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background: var(--bg-main); color: var(--text-dark); display: flex; min-height: 100vh; }
+
+        .sidebar { width: var(--sidebar-width); background: var(--bg-card); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; right: 0; z-index: 100; transition: all 0.3s ease; }
+        .logo-container { padding: 24px 20px; text-align: center; border-bottom: 1px solid var(--border-color); }
+        .vexa-logo { font-size: 28px; font-weight: 800; text-decoration: none; letter-spacing: 1px; background: linear-gradient(135deg, var(--vexa-blue), var(--vexa-turq)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; }
+        .nav-links { list-style: none; padding: 15px 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: var(--text-muted); text-decoration: none; font-weight: 500; transition: all 0.2s; border-right: 3px solid transparent; }
+        .nav-item:hover, .nav-item.active { background: #eff6ff; color: var(--vexa-blue); border-right-color: var(--vexa-blue); font-weight: 700; }
+        .nav-item i { width: 20px; text-align: center; font-size: 16px; }
+
+        .main-content { margin-right: var(--sidebar-width); flex: 1; padding: 22px 28px; width: calc(100% - var(--sidebar-width)); transition: all 0.3s ease; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; background: linear-gradient(135deg, #ffffff 0%, #ecfeff 100%); padding: 18px 22px; border-radius: 16px; border: 1px solid #bae6fd; }
+        .page-title h1 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; color: var(--vexa-blue-dark); }
+        .page-title p { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .kpi-card { background: var(--bg-card); padding: 15px; border-radius: 14px; border: 1px solid var(--border-color); }
+        .kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 700; }
+        .kpi-val { font-size: 23px; font-weight: 800; color: var(--vexa-blue-dark); margin-top: 4px; }
+
+        .tabs-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; background: var(--bg-card); padding: 8px; border-radius: 12px; border: 1px solid var(--border-color); }
+        .tab-btn { padding: 10px 15px; border: none; background: transparent; color: var(--text-muted); border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .tab-btn.active { background: linear-gradient(135deg, var(--vexa-blue), var(--vexa-turq)); color: #fff; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .card { background: var(--bg-card); border-radius: 14px; border: 1px solid var(--border-color); padding: 20px; margin-bottom: 18px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+        .card-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+        .btn { padding: 8px 14px; border-radius: 8px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: var(--vexa-blue); color: #fff; }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-warning { background: var(--warning); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-dark); }
+        .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 12.5px; font-weight: 700; }
+        .form-control { padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 13px; background: var(--bg-card); color: var(--text-dark); }
+
+        .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+        .badge-approved, .badge-completed { background: #dcfce7; color: #166534; }
+        .badge-pending_review, .badge-draft, .badge-extracting, .badge-chunking, .badge-embedding { background: #fef3c7; color: #92400e; }
+        .badge-rejected, .badge-failed { background: #fee2e2; color: #991b1b; }
+        .badge-archived { background: #e2e8f0; color: #475569; }
+        .badge-info { background: #e0f2fe; color: #0369a1; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px; text-align: right; border-bottom: 1px solid var(--border-color); }
+        th { background: #eff6ff; color: var(--vexa-blue-dark); font-weight: 700; }
+
+        body.dark-mode .page-header, body.dark-mode th { background: #1e293b; border-color: #334155; color: #f8fafc; }
+        @media (max-width: 960px) { .main-content { margin-right: 0; width: 100%; padding: 14px; } }
+    </style>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-solid fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item active" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-days"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="logoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div class="page-title">
+                <h1><i class="fa-solid fa-book-open" style="color:var(--vexa-turq)"></i> Vexa AI Knowledge Base – قاعدة المعرفة الذكية (RAG)</h1>
+                <p>إدارة لوائح وسياسات الشركة، الفهرسة الدلالية (pgvector)، اعتماد الإصدارات، وصلاحيات الوصول</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <select id="companySelect" class="form-control" style="min-width:170px;"></select>
+                <a href="vexa-ai.html" class="btn btn-outline"><i class="fa-solid fa-robot"></i> فتح محادثة Vexa AI</a>
+            </div>
+        </div>
+
+        <div class="kpi-grid" id="kbKpiGrid"></div>
+
+        <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="docs"><i class="fa-solid fa-folder-open"></i> المستندات والاعتماد</button>
+            <button class="tab-btn" data-tab="upload"><i class="fa-solid fa-cloud-arrow-up"></i> رفع ومعالجة مستند</button>
+            <button class="tab-btn" data-tab="categories"><i class="fa-solid fa-tags"></i> التصنيفات (12+)</button>
+            <button class="tab-btn" data-tab="quality"><i class="fa-solid fa-list-check"></i> الجودة وطابور المعالجة</button>
+        </div>
+
+        <!-- TAB 1: DOCUMENTS & APPROVALS -->
+        <section class="tab-panel active" id="tab-docs">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-file-lines" style="color:var(--vexa-blue)"></i> مستندات قاعدة المعرفة</div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <input type="text" id="docSearch" class="form-control" placeholder="بحث بالاسم أو الوصف...">
+                        <select id="docCatFilter" class="form-control"></select>
+                        <select id="docStatusFilter" class="form-control">
+                            <option value="all">كل حالات الاعتماد</option>
+                            <option value="approved">معتمد (Approved)</option>
+                            <option value="pending_review">بانتظار المراجعة</option>
+                            <option value="draft">مسودة (Draft)</option>
+                            <option value="rejected">مرفوض</option>
+                            <option value="archived">مؤرشف</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>المستند / الإصدار</th>
+                                <th>التصنيف</th>
+                                <th>الصلاحية (Visibility)</th>
+                                <th>الاعتماد</th>
+                                <th>المعالجة / Chunks</th>
+                                <th>الاستخدام</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="docsTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: UPLOAD & PROCESS DOCUMENT -->
+        <section class="tab-panel" id="tab-upload">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-cloud-arrow-up" style="color:var(--vexa-blue)"></i> رفع مستند جديد (PDF, DOCX, TXT, CSV, XLSX, MD — حد أقصى 10 MB)</div>
+                    <button class="btn btn-primary" id="uploadProcessBtn"><i class="fa-solid fa-gears"></i> رفع ومعالجة وفهرسة</button>
+                </div>
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="form-group">
+                        <label>اسم المستند *</label>
+                        <input type="text" id="upTitle" class="form-control" placeholder="مثال: لائحة الإجازات الرسمية 2026">
+                    </div>
+                    <div class="form-group">
+                        <label>التصنيف *</label>
+                        <select id="upCategory" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>صلاحية الاطلاع (Visibility)</label>
+                        <select id="upVisibility" class="form-control">
+                            <option value="public_employees">عام لجميع الموظفين (Public to Employees)</option>
+                            <option value="hr_only">فريق الموارد البشرية فقط (HR Only)</option>
+                            <option value="hr_manager_only">مدير الموارد البشرية فقط (HR Manager Only)</option>
+                            <option value="department_specific">قسم محدد (Department Specific)</option>
+                            <option value="restricted">أدوار مقيدة (Restricted)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="upDeptWrap" style="display:none;">
+                        <label>اسم القسم المسموح له</label>
+                        <input type="text" id="upDept" class="form-control" placeholder="مثال: الإنتاج أو Sales">
+                    </div>
+                </div>
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="form-group">
+                        <label>تاريخ بداية السريان</label>
+                        <input type="date" id="upEffFrom" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>تاريخ انتهاء الصلاحية (اختياري)</label>
+                        <input type="date" id="upEffTo" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>الوصف المختصر</label>
+                        <input type="text" id="upDesc" class="form-control" placeholder="ملخص محتوى اللائحة...">
+                    </div>
+                    <div class="form-group">
+                        <label>الملف (تخزين خاص آمن — Signed URLs فقط)</label>
+                        <input type="file" id="upFile" class="form-control" accept=".pdf,.docx,.doc,.txt,.csv,.xlsx,.md">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>أو الصق النص مباشرة (اختياري عند عدم رفع ملف)</label>
+                    <textarea id="upManualText" class="form-control" rows="4" placeholder="يمكنك لصق نص السياسة هنا مباشرة أو رفع ملف PDF/DOCX/XLSX/TXT..."></textarea>
+                </div>
+                <div style="margin-top:12px; padding:10px 14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; font-size:12px; color:#1e40af;">
+                    <i class="fa-solid fa-shield-halved"></i> <strong>قاعدة الاعتماد:</strong> أي مستند يُرفع يبدأ بحالة <strong>Pending Review</strong> ولا يستخدمه Vexa AI كمصدر رسمي للإجابات إلا بعد اعتماده صراحةً من مدير HR.
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: CATEGORIES -->
+        <section class="tab-panel" id="tab-categories">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-tags" style="color:var(--vexa-turq)"></i> إدارة تصنيفات قاعدة المعرفة</div>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="newCatAr" class="form-control" placeholder="اسم التصنيف بالعربية">
+                        <input type="text" id="newCatEn" class="form-control" placeholder="Category Name (EN)">
+                        <button class="btn btn-primary" id="addCatBtn"><i class="fa-solid fa-plus"></i> إضافة</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>الاسم بالعربية</th><th>Name (EN)</th><th>عدد المستندات</th><th>إجراء</th></tr></thead>
+                        <tbody id="catsTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: QUALITY & PROCESSING QUEUE -->
+        <section class="tab-panel" id="tab-quality">
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-stethoscope" style="color:var(--warning)"></i> فحص جودة قاعدة المعرفة (مكرر / منتهي / غير مستخدم)</div></div>
+                <div id="qualityAlertsBox" style="font-size:13px;"></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-list-check" style="color:var(--vexa-blue)"></i> طابور المعالجة (Processing Queue)</div></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>رقم المستند</th><th>الإصدار</th><th>الحالة</th><th>Chunks</th><th>الخطأ</th><th>الوقت</th></tr></thead>
+                        <tbody id="jobsTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="ui-enhancements.js"></script>
+    <script type="module" src="knowledge-base.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

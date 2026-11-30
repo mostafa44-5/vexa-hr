@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - إدارة تجربة الموظف (Employee Experience)</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5; --secondary: #06B6D4; --bg-color: #F8FAFC;
+            --sidebar-bg: #FFFFFF; --card-bg: #FFFFFF; --text-main: #1E293B;
+            --text-muted: #64748B; --border-color: #E2E8F0;
+            --success: #10B981; --danger: #EF4444; --warning: #F59E0B;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 15px; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: var(--card-bg); padding: 20px 26px; border-radius: 16px; border: 1px solid var(--border-color); font-weight: 800; font-size: 17px; }
+
+        .admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+        .tab-btn { background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-muted); padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; }
+        .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+        .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
+        .panel-title { font-size: 17px; font-weight: 800; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+        .panel-title i { color: var(--primary); }
+
+        .two-col { display: grid; grid-template-columns: 1fr 1.2fr; gap: 22px; align-items: start; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 14px; background: #F8FAFC; color: var(--text-main); outline: none; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); background: var(--card-bg); }
+
+        .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        .check-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: #F8FAFC; font-size: 13px; font-weight: 700; cursor: pointer; }
+        html[data-theme="dark"] .check-item { background: #0F172A; }
+        .check-item input { width: 17px; height: 17px; accent-color: var(--primary); }
+
+        .btn-primary { background: var(--primary); color: #fff; border: none; padding: 11px 18px; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary:hover { background: #4338CA; }
+        .btn-sm { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-approve { background: #D1FAE5; color: #065F46; }
+        .btn-reject { background: #FEE2E2; color: #991B1B; }
+        .btn-view { background: #EEF2FF; color: #4338CA; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        th, td { padding: 12px; border-bottom: 1px solid var(--border-color); font-size: 14px; }
+        th { background: #F8FAFC; color: var(--text-muted); font-size: 12px; font-weight: 800; }
+
+        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+        .badge-pending { background: #FEF3C7; color: #B45309; }
+        .badge-approved { background: #D1FAE5; color: #065F46; }
+        .badge-rejected { background: #FEE2E2; color: #991B1B; }
+
+        .q-builder-item { border: 1px dashed var(--border-color); padding: 12px; border-radius: 10px; margin-bottom: 10px; background: #F8FAFC; }
+        html[data-theme="dark"] .q-builder-item { background: #0F172A; }
+
+        @media (max-width: 960px) { .two-col, .form-row { grid-template-columns: 1fr; } }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item active"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-id-card" style="color:var(--primary); margin-left:8px;"></i> إدارة تجربة الموظف — Vexa Employee Experience</div>
+            <a href="employee-portal.html" class="btn-primary" style="text-decoration:none; font-size:13px;"><i class="fa-solid fa-arrow-up-right-from-square"></i> معاينة بوابة الموظف</a>
+        </div>
+
+        <div class="admin-tabs">
+            <button type="button" class="tab-btn active" data-tab="requests"><i class="fa-solid fa-file-signature"></i> طلبات الموظفين</button>
+            <button type="button" class="tab-btn" data-tab="pulse"><i class="fa-solid fa-heart-pulse"></i> استطلاعات Vexa Pulse</button>
+            <button type="button" class="tab-btn" data-tab="recognition"><i class="fa-solid fa-award"></i> تقدير الموظفين</button>
+            <button type="button" class="tab-btn" data-tab="controls" id="controlsTabBtn"><i class="fa-solid fa-sliders"></i> تحكم الإدارة (ESS)</button>
+            <button type="button" class="tab-btn" data-tab="audit" id="auditTabBtn"><i class="fa-solid fa-shield-halved"></i> سجل العمليات (Audit Logs)</button>
+        </div>
+
+        <!-- 1. REQUESTS QUEUE -->
+        <section class="tab-panel active" id="panel-requests">
+            <div class="panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                    <div class="panel-title" style="margin:0;"><i class="fa-solid fa-inbox"></i> مركز مراجعة طلبات الموظفين</div>
+                    <select id="adminReqFilter" style="padding:8px 12px; border:1px solid var(--border-color); border-radius:10px; font-weight:700;">
+                        <option value="all">كل الحالات</option>
+                        <option value="Pending" selected>قيد المراجعة (Pending)</option>
+                        <option value="Approved">مقبول (Approved)</option>
+                        <option value="Rejected">مرفوض (Rejected)</option>
+                    </select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>رقم الطلب</th>
+                                <th>الموظف</th>
+                                <th>النوع والعنوان</th>
+                                <th>التفاصيل</th>
+                                <th>الحالة</th>
+                                <th>إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminRequestsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. VEXA PULSE BUILDER & ANALYTICS -->
+        <section class="tab-panel" id="panel-pulse">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-plus-circle"></i> إنشاء استطلاع Vexa Pulse جديد</div>
+                    <form id="createSurveyForm">
+                        <div class="form-group"><label>عنوان الاستطلاع</label><input type="text" id="surveyTitle" required placeholder="مثال: استطلاع رضا الموظفين للربع الرابع"></div>
+                        <div class="form-group"><label>وصف مختصر</label><textarea id="surveyDesc" rows="2"></textarea></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>تاريخ البداية</label><input type="date" id="surveyStart" required></div>
+                            <div class="form-group"><label>تاريخ النهاية</label><input type="date" id="surveyEnd" required></div>
+                        </div>
+                        <div class="form-group"><label>القسم المستهدف (اتركه فارغاً لكل الأقسام)</label><input type="text" id="surveyDept" placeholder="مثال: المبيعات"></div>
+                        <div class="check-grid">
+                            <label class="check-item"><input type="checkbox" id="surveyAnonymous" checked> استطلاع مجهول الهوية (Anonymous)</label>
+                            <label class="check-item"><input type="checkbox" id="surveyAllowMultiple"> السماح بأكثر من رد</label>
+                        </div>
+
+                        <div style="margin-bottom:12px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <strong style="font-size:14px;">أسئلة الاستطلاع</strong>
+                                <button type="button" id="addQuestionBtn" class="btn-sm btn-view"><i class="fa-solid fa-plus"></i> إضافة سؤال</button>
+                            </div>
+                            <div id="questionsBuilder"></div>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-paper-plane"></i> نشر الاستطلاع</button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-chart-pie"></i> الاستطلاعات والنتائج</div>
+                    <div id="surveysListArea"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. EMPLOYEE RECOGNITION -->
+        <section class="tab-panel" id="panel-recognition">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-medal"></i> إرسال شارة تقدير لموظف</div>
+                    <form id="sendRecognitionForm">
+                        <div class="form-group">
+                            <label>الموظف</label>
+                            <select id="recogEmpSelect" required><option value="">-- اختر الموظف --</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label>شارة التقدير (Recognition Badge)</label>
+                            <select id="recogBadgeSelect" required>
+                                <option value="star|نجم الفريق">⭐ نجم الفريق</option>
+                                <option value="team_player|روح التعاون">🤝 روح التعاون</option>
+                                <option value="innovator|المبتكر">💡 المبتكر</option>
+                                <option value="mentor|القدوة والإرشاد">🧭 القدوة والإرشاد</option>
+                                <option value="top_performer|الأعلى أداءً">🏆 الأعلى أداءً</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>رسالة الشكر والتقدير</label>
+                            <textarea id="recogMessage" rows="3" required placeholder="شكراً لمجهودك المتميز في إنجاز المشروع..."></textarea>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-award"></i> إرسال التقدير</button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-list"></i> أحدث التقديرات المرسلة</div>
+                    <div id="adminRecognitionsList"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. ADMIN PORTAL CONTROLS -->
+        <section class="tab-panel" id="panel-controls">
+            <div class="panel">
+                <div class="panel-title"><i class="fa-solid fa-sliders"></i> إعدادات وتحكم بوابة الموظفين (Admin Only)</div>
+                <form id="essControlsForm">
+                    <div class="check-grid">
+                        <label class="check-item"><input type="checkbox" id="ctrlPortalEnabled"> تفعيل بوابة الموظفين (ESS)</label>
+                        <label class="check-item"><input type="checkbox" id="ctrlPulseEnabled"> تفعيل استطلاعات Vexa Pulse</label>
+                        <label class="check-item"><input type="checkbox" id="ctrlRecogEnabled"> تفعيل نظام التقدير</label>
+                        <label class="check-item"><input type="checkbox" id="ctrlLeaderboard"> إظهار لوحة الأكثر تقديراً</label>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group"><label>موعد بداية الدوام الرسمي (لحساب التأخير)</label><input type="time" id="ctrlWorkStart" value="09:00"></div>
+                        <div class="form-group"><label>ساعات العمل القياسية اليومية (لحساب الإضافي)</label><input type="number" id="ctrlStdHours" min="1" max="16" step="0.5" value="8"></div>
+                    </div>
+
+                    <h4 style="margin:14px 0 8px;">الأقسام المتاحة للموظف داخل البوابة:</h4>
+                    <div class="check-grid" id="sectionsCheckGrid">
+                        <label class="check-item"><input type="checkbox" data-sec="attendance"> سجل الحضور</label>
+                        <label class="check-item"><input type="checkbox" data-sec="leaves"> إدارة الإجازات</label>
+                        <label class="check-item"><input type="checkbox" data-sec="payroll"> الرواتب ومفردات المرتب</label>
+                        <label class="check-item"><input type="checkbox" data-sec="requests"> مركز الطلبات</label>
+                        <label class="check-item"><input type="checkbox" data-sec="notifications"> الإشعارات</label>
+                        <label class="check-item"><input type="checkbox" data-sec="profile"> الملف الشخصي</label>
+                    </div>
+
+                    <h4 style="margin:14px 0 8px;">الحقول المسموح للموظف بتعديلها مباشرة:</h4>
+                    <div class="check-grid" id="editableFieldsGrid">
+                        <label class="check-item"><input type="checkbox" data-field="phone"> رقم الهاتف</label>
+                        <label class="check-item"><input type="checkbox" data-field="address"> العنوان</label>
+                        <label class="check-item"><input type="checkbox" data-field="emergency_contact_name"> اسم جهة الطوارئ</label>
+                        <label class="check-item"><input type="checkbox" data-field="emergency_contact_phone"> هاتف الطوارئ</label>
+                        <label class="check-item"><input type="checkbox" data-field="avatar_url"> الصورة الشخصية</label>
+                    </div>
+
+                    <h4 style="margin:14px 0 8px;">أنواع الطلبات المتاحة في "طلباتي":</h4>
+                    <div class="check-grid" id="reqTypesGrid">
+                        <label class="check-item"><input type="checkbox" data-reqtype="leave"> طلب إجازة</label>
+                        <label class="check-item"><input type="checkbox" data-reqtype="loan"> طلب سلفة</label>
+                        <label class="check-item"><input type="checkbox" data-reqtype="attendance_correction"> تصحيح حضور</label>
+                        <label class="check-item"><input type="checkbox" data-reqtype="experience_certificate"> شهادة خبرة</label>
+                        <label class="check-item"><input type="checkbox" data-reqtype="salary_certificate"> مفردات مرتب</label>
+                        <label class="check-item"><input type="checkbox" data-reqtype="profile_update"> تعديل بيانات حساسة</label>
+                        <label class="check-item"><input type="checkbox" data-reqtype="hr_letter"> خطابات HR</label>
+                    </div>
+
+                    <button type="submit" class="btn-primary"><i class="fa-solid fa-floppy-disk"></i> حفظ إعدادات بوابة الموظف</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- 5. AUDIT LOGS -->
+        <section class="tab-panel" id="panel-audit">
+            <div class="panel">
+                <div class="panel-title"><i class="fa-solid fa-shield-halved"></i> سجل العمليات الحساسة (Audit Logs)</div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>الوقت</th>
+                                <th>العملية</th>
+                                <th>الدور</th>
+                                <th>الكيان</th>
+                                <th>التفاصيل</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditLogsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="employee-experience-admin.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa Compliance — الامتثال لقوانين العمل المصرية</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5; --secondary: #06B6D4; --bg-color: #F8FAFC;
+            --sidebar-bg: #FFFFFF; --card-bg: #FFFFFF; --text-main: #1E293B;
+            --text-muted: #64748B; --border-color: #E2E8F0;
+            --success: #10B981; --danger: #EF4444; --warning: #F59E0B;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        .sidebar { width: 280px; background: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: 0.3s; font-size: 15px; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+
+        .main-content { flex: 1; margin-right: 280px; padding: 28px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: var(--card-bg); padding: 18px 24px; border-radius: 16px; border: 1px solid var(--border-color); }
+        .header-title { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 10px; }
+        .header-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+        .legal-notice { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        html[data-theme="dark"] .legal-notice { background: rgba(245,158,11,0.14); border-color: #B45309; color: #FDE68A; }
+
+        .comp-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+        .tab-btn { background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-muted); padding: 9px 14px; border-radius: 11px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: 0.2s; }
+        .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+        .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .score-banner { background: linear-gradient(135deg, #1E1B4B, #4F46E5); color: #fff; border-radius: 18px; padding: 24px; display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; margin-bottom: 18px; }
+        .score-circle { width: 150px; height: 150px; border-radius: 50%; border: 10px solid rgba(255,255,255,0.25); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto; background: rgba(255,255,255,0.08); }
+        .score-circle strong { font-size: 42px; font-weight: 900; line-height: 1; }
+        .score-circle span { font-size: 12px; color: #C7D2FE; margin-top: 4px; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .kpi-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px 18px; cursor: pointer; transition: 0.2s; }
+        .kpi-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+        .kpi-card .k-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .kpi-card strong { font-size: 24px; font-weight: 900; }
+        .kpi-card p { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+        .panel { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+        .panel-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+        .panel-title i { color: var(--primary); }
+
+        .two-col { display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px; align-items: start; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 13px; background: #F8FAFC; color: var(--text-main); outline: none; }
+
+        .btn-primary { background: var(--primary); color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 8px 13px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-sm { padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 800; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: start; }
+        th, td { padding: 11px 10px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+        th { background: #F8FAFC; color: var(--text-muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+
+        .sev-critical, .st-rejected { background: #FEE2E2; color: #991B1B; }
+        .sev-high, .st-pending { background: #FEF3C7; color: #92400E; }
+        .sev-medium, .st-review { background: #EEF2FF; color: #4338CA; }
+        .sev-low, .st-ok { background: #D1FAE5; color: #065F46; }
+        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+
+        @media (max-width: 960px) { .score-banner, .two-col, .form-row { grid-template-columns: 1fr; } }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item active"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div class="header-title">
+                <i class="fa-solid fa-scale-balanced" style="color:var(--primary);"></i>
+                <span data-i18n="page_title">Vexa Compliance — الامتثال لقوانين العمل المصرية</span>
+            </div>
+            <div class="header-controls">
+                <select id="companySelector" style="padding:8px 12px; border:1px solid var(--border-color); border-radius:10px; font-weight:700; font-size:13px;"></select>
+                <button type="button" class="btn-outline" id="runAuditBtn"><i class="fa-solid fa-rotate"></i> <span data-i18n="btn_refresh">تحديث الفحص</span></button>
+                <button type="button" class="btn-outline" id="compLangBtn"><i class="fa-solid fa-globe"></i> <span id="compLangLabel">EN</span></button>
+            </div>
+        </div>
+
+        <div class="legal-notice">
+            <i class="fa-solid fa-circle-info"></i>
+            <span data-i18n="legal_disclaimer">تنبيه قانوني: Vexa Compliance أداة مساعدة لإدارة الامتثال وفق قانون العمل رقم 14 لسنة 2025 وقانون التأمينات 148 لسنة 2019، وليست بديلاً عن المحامي أو المستشار القانوني ولا تصدر أحكاماً قانونية نهائية.</span>
+        </div>
+
+        <div class="comp-tabs">
+            <button type="button" class="tab-btn active" data-tab="dashboard"><i class="fa-solid fa-gauge-high"></i> <span data-i18n="t_dash">لوحة الامتثال</span></button>
+            <button type="button" class="tab-btn" data-tab="alerts"><i class="fa-solid fa-bell"></i> <span data-i18n="t_alerts">التنبيهات الذكية</span></button>
+            <button type="button" class="tab-btn" data-tab="contracts"><i class="fa-solid fa-file-contract"></i> <span data-i18n="t_contracts">عقود العمل</span></button>
+            <button type="button" class="tab-btn" data-tab="insurance"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="t_insurance">التأمينات الاجتماعية</span></button>
+            <button type="button" class="tab-btn" data-tab="documents"><i class="fa-solid fa-folder-open"></i> <span data-i18n="t_docs">مركز المستندات</span></button>
+            <button type="button" class="tab-btn" data-tab="actions"><i class="fa-solid fa-list-check"></i> <span data-i18n="t_actions">الإجراءات التصحيحية</span></button>
+            <button type="button" class="tab-btn" data-tab="rules"><i class="fa-solid fa-book-bookmark"></i> <span data-i18n="t_rules">القواعد والتحديثات القانونية</span></button>
+            <button type="button" class="tab-btn" data-tab="reports"><i class="fa-solid fa-file-export"></i> <span data-i18n="t_reports">التقارير وإعدادات الشركة</span></button>
+        </div>
+
+        <!-- ==================== 1. DASHBOARD ==================== -->
+        <section class="tab-panel active" id="panel-dashboard">
+            <div class="score-banner">
+                <div class="score-circle">
+                    <strong id="overallScoreVal">--%</strong>
+                    <span data-i18n="score_lbl">مؤشر الامتثال</span>
+                </div>
+                <div>
+                    <h2 style="font-size:20px; font-weight:900; margin-bottom:8px;">Vexa Compliance — Stay Compliant. Stay Confident.</h2>
+                    <p id="scoreMetaText" style="font-size:14px; color:#E0E7FF; margin-bottom:10px;">جاري تشغيل محرك الفحص...</p>
+                    <div id="scoreReasonsBox" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card" data-jump="alerts" data-cat="working_hours"><div class="k-top"><span>ساعات العمل</span><span class="badge sev-medium" id="scWH">--%</span></div><strong id="kpiWH">0</strong><p>حالات تجاوز / مراجعة</p></div>
+                <div class="kpi-card" data-jump="alerts" data-cat="leaves"><div class="k-top"><span>الإجازات</span><span class="badge sev-medium" id="scLV">--%</span></div><strong id="kpiLV">0</strong><p>أرصدة / طلبات للمراجعة</p></div>
+                <div class="kpi-card" data-jump="contracts"><div class="k-top"><span>عقود العمل</span><span class="badge sev-medium" id="scCT">--%</span></div><strong id="kpiCT">0</strong><p>منتهية / ناقصة / قريبة الانتهاء</p></div>
+                <div class="kpi-card" data-jump="insurance"><div class="k-top"><span>التأمينات (148/2019)</span><span class="badge sev-medium" id="scSI">--%</span></div><strong id="kpiSI">0</strong><p>مسجلين / بيانات ناقصة</p></div>
+                <div class="kpi-card" data-jump="alerts" data-cat="payroll"><div class="k-top"><span>الرواتب والأجور</span><span class="badge sev-medium" id="scPR">--%</span></div><strong id="kpiPR">0</strong><p>أقل من الحد الأدنى / مراجعة</p></div>
+                <div class="kpi-card" data-jump="documents"><div class="k-top"><span>المستندات</span><span class="badge sev-medium" id="scDOC">--%</span></div><strong id="kpiDOC">0</strong><p>ناقصة / منتهية الصلاحية</p></div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-chart-column"></i> توزيع مستوى الامتثال حسب المحاور القانونية</div></div>
+                <div style="height:260px;"><canvas id="complianceChart"></canvas></div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. SMART ALERTS ==================== -->
+        <section class="tab-panel" id="panel-alerts">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fa-solid fa-bell"></i> تنبيهات الامتثال الذكية</div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <select id="alertCatFilter" style="padding:7px 10px; border:1px solid var(--border-color); border-radius:8px; font-size:13px;">
+                            <option value="all">كل المحاور</option>
+                            <option value="working_hours">ساعات العمل</option>
+                            <option value="leaves">الإجازات</option>
+                            <option value="contracts">العقود</option>
+                            <option value="social_insurance">التأمينات</option>
+                            <option value="payroll">الرواتب</option>
+                            <option value="documents">المستندات</option>
+                        </select>
+                        <select id="alertStatusFilter" style="padding:7px 10px; border:1px solid var(--border-color); border-radius:8px; font-size:13px;">
+                            <option value="all">كل الحالات</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Under Review">Under Review</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Dismissed">Dismissed</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>الأولوية</th><th>المحور والقاعدة</th><th>الموظف</th><th>المشكلة والإجراء المقترح</th><th>الحالة</th><th>إجراءات</th></tr>
+                        </thead>
+                        <tbody id="alertsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. CONTRACTS ==================== -->
+        <section class="tab-panel" id="panel-contracts">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-file-signature"></i> تسجيل / تحديث عقد عمل</div>
+                    <form id="contractForm">
+                        <div class="form-group"><label>الموظف</label><select id="ctEmp" required></select></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>نوع العقد</label><select id="ctType"><option value="fixed_term">محدد المدة</option><option value="indefinite">غير محدد المدة</option><option value="part_time">دوام جزئي</option><option value="remote">عمل عن بُعد</option><option value="flexible">عمل مرن</option></select></div>
+                            <div class="form-group"><label>فترة الاختبار (أيام — حد أقصى 90)</label><input type="number" id="ctProbation" value="90" min="0" max="365"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>تاريخ البداية</label><input type="date" id="ctStart" required></div>
+                            <div class="form-group"><label>تاريخ الانتهاء (إن وجد)</label><input type="date" id="ctEnd"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>المسمى الوظيفي</label><input type="text" id="ctTitle" required></div>
+                            <div class="form-group"><label>الأجر المتفق عليه (ج.م)</label><input type="number" id="ctSalary" min="0" required></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>الرقم القومي للموظف</label><input type="text" id="ctNationalId" placeholder="14 رقم"></div>
+                            <div class="form-group"><label>ساعات العمل الأسبوعية</label><input type="number" id="ctHours" value="40" min="1" max="60"></div>
+                        </div>
+                        <div class="form-group"><label>اسم صاحب العمل (المنشأة)</label><input type="text" id="ctEmployer" value="شركة فيكسا للبرمجيات"></div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-floppy-disk"></i> حفظ العقد وتشغيل الفاحص</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-list"></i> سجل عقود العمل (Contract Compliance Checker)</div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>الموظف</th><th>النوع</th><th>الفترة</th><th>الاختبار</th><th>الأجر</th><th>حالة المراجعة</th></tr></thead>
+                            <tbody id="contractsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. SOCIAL INSURANCE ==================== -->
+        <section class="tab-panel" id="panel-insurance">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-shield-halved"></i> تسجيل بيانات التأمينات (قانون 148/2019)</div>
+                    <form id="insuranceForm">
+                        <div class="form-group"><label>الموظف</label><select id="siEmp" required></select></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>حالة التأمين</label><select id="siStatus"><option value="insured">مؤمّن عليه</option><option value="pending_registration">قيد التسجيل</option><option value="uninsured">غير مؤمّن</option><option value="exempt">معفى</option></select></div>
+                            <div class="form-group"><label>الرقم التأميني</label><input type="text" id="siNumber" placeholder="الرقم التأميني"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>تاريخ بدء التأمين</label><input type="date" id="siStart"></div>
+                            <div class="form-group"><label>الأجر التأميني (حدود 2026: 2,700–16,700)</label><input type="number" id="siWage" min="0" step="50"></div>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-floppy-disk"></i> حفظ السجل التأميني</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-table"></i> سجل التأمينات الاجتماعية (للمتابعة الداخلية)</div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>الموظف</th><th>الحالة</th><th>الرقم التأميني</th><th>الأجر التأميني</th><th>حصة الموظف (11%)</th><th>حصة الشركة (18.75%)</th></tr></thead>
+                            <tbody id="insuranceTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 5. DOCUMENT COMPLIANCE CENTER ==================== -->
+        <section class="tab-panel" id="panel-documents">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-file-circle-plus"></i> إضافة / مراجعة مستند امتثال</div>
+                    <form id="compDocForm">
+                        <div class="form-group"><label>الموظف</label><select id="cdEmp" required></select></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>نوع المستند</label><select id="cdType"><option value="contract">عقد العمل</option><option value="hiring_docs">مسوغات التعيين</option><option value="national_id">صورة البطاقة</option><option value="insurance_form">استمارة التأمينات</option><option value="certificates">الشهادات والمؤهلات</option><option value="medical_report">تقرير طبي</option><option value="leave_docs">مستندات إجازات</option><option value="disciplinary">قرار جزاء</option><option value="termination">انتهاء خدمة</option></select></div>
+                            <div class="form-group"><label>الحالة</label><select id="cdStatus"><option value="Verified">Verified</option><option value="Pending Review">Pending Review</option><option value="Missing Document">Missing Document</option><option value="Expiring Soon">Expiring Soon</option><option value="Expired">Expired</option></select></div>
+                        </div>
+                        <div class="form-group"><label>اسم المستند</label><input type="text" id="cdName" required placeholder="مثال: استمارة 1 تأمينات"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>تاريخ الإصدار</label><input type="date" id="cdIssue"></div>
+                            <div class="form-group"><label>تاريخ الانتهاء (إن وجد)</label><input type="date" id="cdExpiry"></div>
+                        </div>
+                        <div class="form-group"><label>الملف (اختياري — حتى 5MB)</label><input type="file" id="cdFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-floppy-disk"></i> حفظ المستند</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-folder-open"></i> مركز مستندات الموظفين</div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>الموظف</th><th>المستند</th><th>الانتهاء</th><th>الحالة</th><th>الملف</th></tr></thead>
+                            <tbody id="compDocsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 6. CORRECTIVE ACTIONS ==================== -->
+        <section class="tab-panel" id="panel-actions">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-screwdriver-wrench"></i> إنشاء إجراء تصحيحي</div>
+                    <form id="correctiveForm">
+                        <input type="hidden" id="caAlertId">
+                        <div class="form-group"><label>الموظف (اختياري)</label><select id="caEmp"><option value="">-- عام / مستوى الشركة --</option></select></div>
+                        <div class="form-group"><label>وصف المشكلة</label><textarea id="caIssue" rows="2" required></textarea></div>
+                        <div class="form-group"><label>الإجراء المطلوب</label><textarea id="caRequired" rows="2" required></textarea></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>الشخص المسؤول</label><input type="text" id="caAssignee" required></div>
+                            <div class="form-group"><label>الموعد النهائي</label><input type="date" id="caDue" required></div>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-plus"></i> تسجيل الإجراء التصحيحي</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-clipboard-list"></i> سجل الإجراءات التصحيحية</div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>المشكلة والإجراء</th><th>المسؤول</th><th>الموعد</th><th>الحالة</th><th>تحديث</th></tr></thead>
+                            <tbody id="correctiveTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 7. LEGAL RULES & VERSION CONTROL ==================== -->
+        <section class="tab-panel" id="panel-rules">
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title"><i class="fa-solid fa-book-bookmark"></i> محرك القواعد القانونية المصرية (مع التحكم بالإصدارات)</div>
+                    <button type="button" class="btn-primary" id="addRuleBtn"><i class="fa-solid fa-plus"></i> إضافة / تحديث قاعدة قانونية</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Rule ID</th><th>القاعدة والقانون</th><th>المادة</th><th>السريان</th><th>الحالة والاعتماد</th><th>المصدر</th><th>إجراء</th></tr></thead>
+                        <tbody id="rulesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 8. REPORTS & MULTI-COMPANY CONFIG ==================== -->
+        <section class="tab-panel" id="panel-reports">
+            <div class="two-col">
+                <div class="panel">
+                    <div class="panel-title"><i class="fa-solid fa-file-export"></i> مركز تقارير الامتثال (9 تقارير PDF & Excel)</div>
+                    <div class="form-group">
+                        <label>نوع التقرير</label>
+                        <select id="reportTypeSelect">
+                            <option value="overall">1. تقرير الامتثال العام للشركة</option>
+                            <option value="working_hours">2. تقرير ساعات العمل</option>
+                            <option value="leaves">3. تقرير الإجازات والاستحقاقات</option>
+                            <option value="contracts">4. تقرير عقود العمل</option>
+                            <option value="social_insurance">5. تقرير التأمينات الاجتماعية</option>
+                            <option value="documents">6. تقرير المستندات الناقصة والمنتهية</option>
+                            <option value="payroll">7. تقرير مراجعة الرواتب والأجور</option>
+                            <option value="alerts">8. تقرير المخالفات والحالات المحتملة</option>
+                            <option value="corrective">9. تقرير سجل الإجراءات التصحيحية</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>القسم (اختياري)</label><input type="text" id="repDeptFilter" placeholder="كل الأقسام"></div>
+                        <div class="form-group"><label>مستوى الخطورة</label><select id="repSevFilter"><option value="all">الكل</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
+                        <button type="button" class="btn-primary" id="exportExcelRepBtn"><i class="fa-solid fa-file-excel"></i> تصدير Excel</button>
+                        <button type="button" class="btn-outline" id="exportPdfRepBtn"><i class="fa-solid fa-file-pdf"></i> تصدير PDF</button>
+                    </div>
+                </div>
+
+                <div class="panel" id="companyConfigPanel">
+                    <div class="panel-title"><i class="fa-solid fa-building-shield"></i> إعدادات الشركة (Multi-Company Policy)</div>
+                    <form id="companyConfigForm">
+                        <div class="form-row">
+                            <div class="form-group"><label>اسم الشركة</label><input type="text" id="cfgCompName" required></div>
+                            <div class="form-group"><label>السجل التجاري</label><input type="text" id="cfgCompReg"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>ساعات العمل اليومية (≤ 8 قانوناً)</label><input type="number" id="cfgDailyH" max="8" min="4" step="0.5" value="8"></div>
+                            <div class="form-group"><label>ساعات العمل الأسبوعية (≤ 48 قانوناً)</label><input type="number" id="cfgWeeklyH" max="48" min="20" step="1" value="40"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>بداية الدوام الرسمي</label><input type="time" id="cfgStartTime" value="09:00"></div>
+                            <div class="form-group"><label>أيام إجازة إضافية (ميزة شركة فوق القانون)</label><input type="number" id="cfgExtraLeave" min="0" max="30" value="0"></div>
+                        </div>
+                        <button type="submit" class="btn-primary" style="width:100%; justify-content:center;"><i class="fa-solid fa-floppy-disk"></i> حفظ إعدادات الشركة</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="pdfReportContainer" style="display:none; padding:24px; background:#fff; color:#000; direction:rtl; font-family:'Tajawal',sans-serif;"></div>
+
+    <script type="module" src="compliance.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

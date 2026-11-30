@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa AI - المساعد الذكي للموارد البشرية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --vexa-blue: #2563eb;
+            --vexa-blue-dark: #1d4ed8;
+            --vexa-turq: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-main: #f4f9fc;
+            --bg-card: #ffffff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #dbeafe;
+            --sidebar-width: 260px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background: var(--bg-main); color: var(--text-dark); display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: var(--sidebar-width); background: var(--bg-card); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; right: 0; z-index: 100; transition: all 0.3s ease; }
+        html[dir="ltr"] .sidebar { right: auto; left: 0; border-left: none; border-right: 1px solid var(--border-color); }
+                .logo-container { padding: 24px 20px; text-align: center; border-bottom: 1px solid var(--border-color); }
+        .vexa-logo { font-size: 28px; font-weight: 800; text-decoration: none; letter-spacing: 1px; background: linear-gradient(135deg, #2563eb, #06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; }
+        .logo-area { padding: 24px 20px; text-align: center; border-bottom: 1px solid var(--border-color); }
+        .logo-text { font-size: 26px; font-weight: 800; background: linear-gradient(135deg, var(--vexa-blue), var(--vexa-turq)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav-links { list-style: none; padding: 15px 0; flex: 1; overflow-y: auto; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: var(--text-muted); text-decoration: none; font-weight: 500; transition: all 0.2s; border-right: 3px solid transparent; }
+        html[dir="ltr"] .nav-item { border-right: none; border-left: 3px solid transparent; }
+        .nav-item:hover, .nav-item.active { background: #eff6ff; color: var(--vexa-blue); border-right-color: var(--vexa-blue); font-weight: 700; }
+        html[dir="ltr"] .nav-item:hover, html[dir="ltr"] .nav-item.active { border-left-color: var(--vexa-blue); }
+        .nav-item i { width: 20px; text-align: center; font-size: 16px; }
+        .sidebar-footer { padding: 15px 20px; border-top: 1px solid var(--border-color); }
+        .logout-btn { width: 100%; padding: 10px; background: #fef2f2; color: var(--danger); border: none; border-radius: 8px; cursor: pointer; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+        /* Main */
+        .main-content { margin-right: var(--sidebar-width); flex: 1; padding: 22px 28px; width: calc(100% - var(--sidebar-width)); transition: all 0.3s ease; }
+        html[dir="ltr"] .main-content { margin-right: 0; margin-left: var(--sidebar-width); }
+
+        .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; background: linear-gradient(135deg, #ffffff 0%, #ecfeff 100%); padding: 18px 22px; border-radius: 16px; border: 1px solid #bae6fd; }
+        .page-title h1 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; color: var(--vexa-blue-dark); }
+        .page-title p { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+        .header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+        .tabs-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; background: var(--bg-card); padding: 8px; border-radius: 12px; border: 1px solid var(--border-color); }
+        .tab-btn { padding: 10px 16px; border: none; background: transparent; color: var(--text-muted); border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .tab-btn.active { background: linear-gradient(135deg, var(--vexa-blue), var(--vexa-turq)); color: #fff; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* Chat Workspace */
+        .ai-layout { display: grid; grid-template-columns: 270px 1fr; gap: 18px; align-items: start; }
+        .conv-panel { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 680px; }
+        .conv-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 520px; }
+        .conv-item { padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+        .conv-item:hover { background: #eff6ff; }
+        .conv-item.active { background: #eff6ff; border-color: var(--vexa-blue); color: var(--vexa-blue); font-weight: 700; }
+
+        .chat-box { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; display: flex; flex-direction: column; height: 680px; overflow: hidden; }
+        .suggested-bar { padding: 12px 16px; border-bottom: 1px solid var(--border-color); background: #f8fafc; display: flex; gap: 8px; flex-wrap: wrap; }
+        .chip-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid #bae6fd; background: #ffffff; color: var(--vexa-blue-dark); font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+        .chip-btn:hover { background: var(--vexa-blue); color: #fff; border-color: var(--vexa-blue); }
+
+        .messages-feed { flex: 1; padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+        .msg { max-width: 86%; padding: 14px 16px; border-radius: 14px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+        .msg-user { align-self: flex-start; background: linear-gradient(135deg, var(--vexa-blue), #1e40af); color: #fff; border-bottom-right-radius: 4px; }
+        .msg-assistant { align-self: flex-end; background: #f8fafc; border: 1px solid var(--border-color); color: var(--text-dark); border-bottom-left-radius: 4px; width: 100%; max-width: 92%; }
+        .msg-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 11px; }
+        .source-badge { padding: 3px 9px; border-radius: 999px; font-weight: 700; background: #e0f2fe; color: #0369a1; }
+        .source-kb { background: #ecfdf5; color: #047857; }
+        .source-sec { background: #fee2e2; color: #991b1b; }
+
+        .confirm-card { margin-top: 12px; padding: 12px 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+        .chat-input-bar { padding: 14px 16px; border-top: 1px solid var(--border-color); display: flex; gap: 10px; align-items: center; background: var(--bg-card); }
+        .chat-input-bar input { flex: 1; padding: 11px 14px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 14px; background: var(--bg-card); color: var(--text-dark); }
+
+        /* Cards, Buttons, Tables */
+        .card { background: var(--bg-card); border-radius: 14px; border: 1px solid var(--border-color); padding: 20px; margin-bottom: 18px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+        .card-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+        .btn { padding: 9px 14px; border-radius: 8px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+        .btn-primary { background: var(--vexa-blue); color: #fff; }
+        .btn-primary:hover { background: var(--vexa-blue-dark); }
+        .btn-turq { background: var(--vexa-turq); color: #fff; }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-dark); }
+        .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 13px; font-weight: 700; }
+        .form-control { padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 13px; background: var(--bg-card); color: var(--text-dark); }
+
+        .table-wrap { overflow-x: auto; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border-color); }
+        html[dir="ltr"] th, html[dir="ltr"] td { text-align: left; }
+        th { background: #eff6ff; color: var(--vexa-blue-dark); font-weight: 700; }
+
+        body.dark-mode .page-header { background: #1e293b; border-color: #334155; }
+        body.dark-mode .suggested-bar, body.dark-mode .msg-assistant, body.dark-mode th { background: #1e293b; border-color: #334155; color: #f8fafc; }
+        body.dark-mode .chip-btn { background: #0f172a; color: #38bdf8; border-color: #334155; }
+
+        @media (max-width: 960px) {
+            .main-content { margin-right: 0; margin-left: 0; width: 100%; padding: 14px; }
+            .ai-layout { grid-template-columns: 1fr; }
+            .conv-panel { max-height: 220px; }
+        }
+    
+        .ai-report-box { margin-top: 10px; padding: 12px; background: #ffffff; border: 1px solid #bae6fd; border-radius: 10px; }
+        .ai-kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+        .ai-kpi-mini { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 10px; text-align: center; }
+        .ai-kpi-mini .k-lbl { font-size: 11px; color: #0369a1; font-weight: 700; }
+        .ai-kpi-mini .k-val { font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+        .ai-chart-wrap { margin-top: 12px; max-height: 240px; background: #ffffff; padding: 10px; border-radius: 10px; border: 1px solid #e2e8f0; }
+        body.dark-mode .ai-report-box, body.dark-mode .ai-chart-wrap { background: #0f172a; border-color: #334155; }
+        body.dark-mode .ai-kpi-mini { background: #1e293b; border-color: #334155; }
+        body.dark-mode .ai-kpi-mini .k-val { color: #f8fafc; }
+    </style>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+    <aside class="sidebar" id="mainSidebar">
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-solid fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item active" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-days"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+                    <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="logoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div class="page-title">
+                <h1><i class="fa-solid fa-robot" style="color:var(--vexa-turq)"></i> <span>Vexa AI – المساعد الذكي للموارد البشرية</span></h1>
+                <p id="roleScopeSubtitle">مساعد ذكي مرتبط ببيانات شركتك الفعلية وقاعدة المعرفة وفق صلاحيات دورك</p>
+            </div>
+            <div class="header-controls">
+                <select id="companySelect" class="form-control" style="min-width:165px;"></select>
+                <input type="month" id="monthFilter" class="form-control">
+                <button class="btn btn-outline" id="langToggleBtn"><i class="fa-solid fa-language"></i> EN / AR</button>
+                <a href="employee-portal.html" id="backToPortalBtn" class="btn btn-outline" style="display:none;"><i class="fa-solid fa-arrow-right"></i> بوابة الموظف</a>
+            </div>
+        </div>
+
+        <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="chat"><i class="fa-solid fa-comments"></i> المحادثة الذكية</button>
+            <button class="tab-btn" data-tab="kb"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</button>
+            <button class="tab-btn" data-tab="actions" id="actionsTabBtn"><i class="fa-solid fa-bolt"></i> مركز العمليات (Actions)</button>
+            <button class="tab-btn" data-tab="insights" id="insightsTabBtn"><i class="fa-solid fa-lightbulb"></i> رؤى Vexa AI</button>
+            <button class="tab-btn" data-tab="settings" id="settingsTabBtn"><i class="fa-solid fa-sliders"></i> إعدادات واستهلاك AI</button>
+        </div>
+
+        <!-- TAB 1: AI CHAT -->
+        <section class="tab-panel active" id="tab-chat">
+            <div class="ai-layout">
+                <div class="conv-panel">
+                    <button class="btn btn-primary" id="newConvBtn" style="width:100%; justify-content:center;"><i class="fa-solid fa-plus"></i> محادثة جديدة</button>
+                    <input type="text" id="convSearch" class="form-control" placeholder="بحث في المحادثات السابقة...">
+                    <div class="conv-list" id="convList"></div>
+                </div>
+
+                <div class="chat-box">
+                    <div class="suggested-bar" id="suggestedBar"></div>
+                    <div class="messages-feed" id="messagesFeed"></div>
+                    <div class="chat-input-bar">
+                        <input type="text" id="chatInput" placeholder="اسأل Vexa AI بالعربية أو الإنجليزية عن بياناتك أو اطلب تقريراً...">
+                        <button class="btn btn-primary" id="sendMsgBtn"><i class="fa-solid fa-paper-plane"></i> إرسال</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: HR KNOWLEDGE BASE (RAG) -->
+        <section class="tab-panel" id="tab-kb">
+            <div class="card" id="kbUploadCard">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-file-circle-plus" style="color:var(--vexa-blue)"></i> إضافة وثيقة أو سياسة إلى قاعدة المعرفة</div>
+                    <button class="btn btn-primary" id="saveKbDocBtn"><i class="fa-solid fa-floppy-disk"></i> حفظ في قاعدة المعرفة</button>
+                </div>
+                <div class="form-grid" style="margin-bottom:12px;">
+                    <div class="form-group">
+                        <label>عنوان الوثيقة / السياسة *</label>
+                        <input type="text" id="kbTitle" class="form-control" placeholder="مثال: لائحة الإجازات والعمل عن بُعد 2026">
+                    </div>
+                    <div class="form-group">
+                        <label>التصنيف</label>
+                        <select id="kbCategory" class="form-control">
+                            <option value="policies">سياسات الشركة الداخلية</option>
+                            <option value="attendance">لوائح الحضور والانصراف</option>
+                            <option value="leaves">سياسات الإجازات</option>
+                            <option value="payroll">سياسات الرواتب</option>
+                            <option value="remote_work">العمل عن بُعد</option>
+                            <option value="recruitment">إجراءات التوظيف</option>
+                            <option value="onboarding_offboarding">التعيين وإنهاء الخدمة</option>
+                            <option value="handbook">دليل الموظفين</option>
+                            <option value="faq">الأسئلة الشائعة</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>رفع ملف نصي (.txt / .md) اختياري</label>
+                        <input type="file" id="kbFileInput" class="form-control" accept=".txt,.md,.csv">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>محتوى الوثيقة (النص المستخرج لبحث RAG) *</label>
+                    <textarea id="kbContent" class="form-control" rows="5" placeholder="الصق نص السياسة أو ارفع ملفاً نصياً..."></textarea>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-book" style="color:var(--vexa-turq)"></i> وثائق قاعدة المعرفة المسجلة</div>
+                    <input type="text" id="kbSearchInput" class="form-control" placeholder="بحث داخل قاعدة المعرفة...">
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>العنوان</th><th>التصنيف</th><th>مقتطف</th><th>إجراء</th></tr>
+                        </thead>
+                        <tbody id="kbTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        
+        <!-- TAB: AI ACTIONS DASHBOARD & HISTORY (PHASE 4) -->
+        <section class="tab-panel" id="tab-actions">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-bolt" style="color:var(--vexa-blue)"></i> لوحة متابعة العمليات (Vexa AI Actions Dashboard)</div>
+                    <button class="btn btn-outline btn-sm" id="refreshActionsBtn"><i class="fa-solid fa-rotate"></i> تحديث</button>
+                </div>
+                <div id="actionsKpiBar" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>العملية</th><th>المستخدم</th><th>المستهدف</th><th>الحالة</th><th>وقت الطلب</th><th>النتيجة / الخطأ</th></tr>
+                        </thead>
+                        <tbody id="actionsHistoryTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card" id="actionSettingsCard">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-shield-halved" style="color:var(--vexa-turq)"></i> إعدادات وصلاحيات العمليات (AI Action Settings)</div>
+                    <button class="btn btn-primary btn-sm" id="saveActionSettingsBtn"><i class="fa-solid fa-floppy-disk"></i> حفظ إعدادات العمليات</button>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>تفعيل تنفيذ العمليات عبر Vexa AI</label>
+                        <select id="setActionsEnabled" class="form-control">
+                            <option value="true">مفعّل (بتأكيد بشري إلزامي)</option>
+                            <option value="false">معطّل</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>مدة صلاحية رمز التأكيد (بالدقائق)</label>
+                        <input type="number" id="setConfirmTtl" class="form-control" min="1" max="60" value="10">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: AI INSIGHTS -->
+        <section class="tab-panel" id="tab-insights">
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-lightbulb" style="color:var(--warning)"></i> رؤى Vexa AI المستخلصة من البيانات الحية</div></div>
+                <div id="aiInsightsContainer"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: AI SETTINGS & USAGE -->
+        <section class="tab-panel" id="tab-settings">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-sliders" style="color:var(--vexa-blue)"></i> إعدادات Vexa AI ومزود الذكاء الاصطناعي</div>
+                    <button class="btn btn-primary" id="saveAiSettingsBtn"><i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات</button>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>حالة Vexa AI</label>
+                        <select id="setAiEnabled" class="form-control">
+                            <option value="true">مفعّل</option>
+                            <option value="false">معطّل</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>مزود الذكاء الاصطناعي (Provider Adapter)</label>
+                        <select id="setProvider" class="form-control">
+                            <option value="local_deterministic">المحرك المحلي الآمن (صفر تكلفة API)</option>
+                            <option value="gemini">Google Gemini (عبر Supabase Edge Secret)</option>
+                            <option value="openai">OpenAI (عبر Supabase Edge Secret)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>اسم النموذج (Model)</label>
+                        <input type="text" id="setModel" class="form-control" value="gemini-2.5-flash">
+                    </div>
+                    <div class="form-group">
+                        <label>الحد اليومي للطلبات (Daily Limit)</label>
+                        <input type="number" id="setDailyLimit" class="form-control" min="10" max="100000" value="500">
+                    </div>
+                    <div class="form-group">
+                        <label>الميزانية الشهرية التقديرية ($ USD)</label>
+                        <input type="number" id="setMonthlyBudget" class="form-control" min="0" step="1" value="25">
+                    </div>
+                    <div class="form-group">
+                        <label>مدة الاحتفاظ بالمحادثات (أيام)</label>
+                        <input type="number" id="setRetentionDays" class="form-control" min="7" max="365" value="90">
+                    </div>
+                </div>
+                <div style="margin-top:14px; padding:12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; font-size:12px; color:#1e40af;">
+                    <i class="fa-solid fa-shield-halved"></i> <strong>حماية المفاتيح:</strong> لا تُخزّن مفاتيح <code>GEMINI_API_KEY</code> أو <code>OPENAI_API_KEY</code> في الواجهة أو قاعدة البيانات إطلاقاً، بل تُضبط حصرياً داخل <strong>Supabase Edge Function Secrets</strong>.
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-chart-line" style="color:var(--vexa-turq)"></i> سجل استهلاك وتكلفة Vexa AI</div></div>
+                <div id="usageSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:12px; font-size:13px; font-weight:700;"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>المزود / النموذج</th><th>الرموز (Tokens)</th><th>التكلفة التقديرية ($)</th><th>زمن الاستجابة</th><th>الحالة</th></tr>
+                        </thead>
+                        <tbody id="usageTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="ui-enhancements.js"></script>
+    <script type="module" src="vexa-ai.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

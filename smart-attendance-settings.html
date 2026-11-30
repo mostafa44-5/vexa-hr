@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - إعدادات الحضور الذكي (GPS)</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --secondary: #06B6D4;
+            --bg-color: #F8FAFC;
+            --sidebar-bg: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+            --border-color: #E2E8F0;
+            --success: #10B981;
+            --danger: #EF4444;
+            --warning: #F59E0B;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* القائمة الجانبية */
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-links::-webkit-scrollbar { width: 5px; }
+        .nav-links::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 15px; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+
+        /* المحتوى الرئيسي */
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background-color: var(--card-bg); padding: 20px 28px; border-radius: 16px; border: 1px solid var(--border-color); font-weight: 700; font-size: 16px; }
+
+        .page-title h1 { font-size: 26px; margin-bottom: 6px; font-weight: 800; color: var(--text-main); }
+        .page-title p { color: var(--text-muted); font-size: 14px; font-weight: 500; }
+
+        .status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+        .status-pill.enabled { background: #D1FAE5; color: #065F46; }
+        .status-pill.disabled { background: #F1F5F9; color: #475569; }
+
+        /* الشبكة الرئيسية */
+        .settings-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; }
+        .panel { background: var(--card-bg); border-radius: 16px; padding: 24px; border: 1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+        .panel-title { font-size: 17px; font-weight: 800; margin-bottom: 18px; display: flex; align-items: center; gap: 10px; color: var(--text-main); }
+        .panel-title i { color: var(--primary); }
+
+        /* مفتاح التفعيل */
+        .toggle-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-color); background: #F8FAFC; margin-bottom: 20px; }
+        html[data-theme="dark"] .toggle-row { background: #0F172A; }
+        .toggle-row strong { display: block; font-size: 15px; margin-bottom: 4px; }
+        .toggle-row span { font-size: 13px; color: var(--text-muted); }
+
+        .switch { position: relative; display: inline-block; width: 54px; height: 30px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; inset: 0; background-color: #CBD5E1; transition: 0.3s; border-radius: 30px; }
+        .slider::before { position: absolute; content: ""; height: 22px; width: 22px; right: 4px; bottom: 4px; background-color: white; transition: 0.3s; border-radius: 50%; }
+        .switch input:checked + .slider { background-color: var(--success); }
+        .switch input:checked + .slider::before { transform: translateX(-24px); }
+
+        /* الحقول */
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: var(--text-main); }
+        .form-group input { width: 100%; padding: 11px 14px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 14px; outline: none; background: #F8FAFC; color: var(--text-main); transition: 0.2s; }
+        .form-group input:focus { border-color: var(--primary); background: #FFFFFF; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
+        .field-hint { font-size: 12px; color: var(--text-muted); margin-top: 5px; display: block; }
+
+        /* أزرار النطاق السريعة */
+        .radius-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .preset-btn { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border-color); background: #F8FAFC; color: var(--text-main); font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .preset-btn:hover { border-color: var(--primary); color: var(--primary); }
+        .preset-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        html[data-theme="dark"] .preset-btn:not(.active) { background: #0F172A; color: #CBD5E1; }
+
+        /* الأزرار */
+        .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+        .btn-primary { flex: 1; min-width: 180px; background: var(--primary); color: #fff; border: none; padding: 13px 18px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .btn-primary:hover { background: #4338CA; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-gps { background: #EEF2FF; color: var(--primary); border: 1px solid #C7D2FE; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .btn-gps:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+        html[data-theme="dark"] .btn-gps { background: rgba(79, 70, 229, 0.18); color: #A5B4FC; border-color: #4338CA; }
+
+        /* الخريطة */
+        #companyMap { width: 100%; height: 430px; border-radius: 14px; border: 1px solid var(--border-color); z-index: 1; }
+        .map-tip { margin-top: 12px; font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+        .coords-summary { margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .coord-box { padding: 12px; border-radius: 12px; background: #F8FAFC; border: 1px solid var(--border-color); text-align: center; }
+        html[data-theme="dark"] .coord-box { background: #0F172A; }
+        .coord-box span { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+        .coord-box strong { font-size: 14px; font-weight: 800; color: var(--primary); direction: ltr; display: inline-block; }
+
+        @media (max-width: 1024px) {
+            .settings-grid { grid-template-columns: 1fr; }
+            #companyMap { height: 340px; }
+        }
+        @media (max-width: 600px) {
+            .form-row, .coords-summary { grid-template-columns: 1fr; }
+        }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo-container">
+            <a href="index.html" class="vexa-logo" dir="ltr">VEXA</a>
+        </div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item active"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item" id="navEssAdmin"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);">
+                    <i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-location-crosshairs" style="color: var(--primary); margin-left: 8px;"></i> Smart Attendance Settings — إعدادات الحضور الذكي</div>
+            <span id="statusPill" class="status-pill disabled"><i class="fa-solid fa-circle-dot"></i> جاري التحميل...</span>
+        </div>
+
+        <div class="page-title">
+            <h1>نظام الحضور الذكي (GPS Geofencing)</h1>
+            <p>حدد موقع الشركة على الخريطة ونطاق المسافة المسموح بها لتسجيل الحضور والانصراف بأمان من الخادم.</p>
+        </div>
+
+        <div class="settings-grid">
+            <!-- بطاقة الخريطة التفاعلية -->
+            <div class="panel">
+                <div class="panel-title">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <span>تحديد موقع الشركة على الخريطة</span>
+                </div>
+
+                <div id="companyMap" aria-label="خريطة تحديد موقع الشركة"></div>
+
+                <div class="map-tip">
+                    <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i>
+                    <span>اضغط في أي مكان على الخريطة أو اسحب الدبوس الأزرق لتعديل موقع الشركة بدقة.</span>
+                </div>
+
+                <div class="coords-summary">
+                    <div class="coord-box">
+                        <span>خط العرض (Latitude)</span>
+                        <strong id="previewLat">--</strong>
+                    </div>
+                    <div class="coord-box">
+                        <span>خط الطول (Longitude)</span>
+                        <strong id="previewLng">--</strong>
+                    </div>
+                    <div class="coord-box">
+                        <span>نطاق الحضور المسموح</span>
+                        <strong id="previewRadius">100 متر</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- بطاقة الإعدادات -->
+            <div class="panel">
+                <div class="panel-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>إعدادات النطاق والتحقق</span>
+                </div>
+
+                <form id="smartSettingsForm">
+                    <div class="toggle-row">
+                        <div>
+                            <strong>تفعيل نظام الحضور الذكي (GPS)</strong>
+                            <span>عند التفعيل يُشترط وجود الموظف داخل النطاق المحدد لتسجيل الحضور والانصراف.</span>
+                        </div>
+                        <label class="switch" aria-label="تفعيل نظام الحضور الذكي">
+                            <input type="checkbox" id="enabledToggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="companyLabel">اسم الموقع / الفرع (اختياري)</label>
+                        <input type="text" id="companyLabel" placeholder="مثال: المقر الرئيسي - القاهرة">
+                    </div>
+
+                    <div class="form-group">
+                        <button type="button" id="detectGpsBtn" class="btn-gps" style="width: 100%;">
+                            <i class="fa-solid fa-crosshairs"></i> تحديد الموقع الحالي للشركة تلقائياً عبر GPS
+                        </button>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="companyLat">خط العرض (Latitude)</label>
+                            <input type="number" id="companyLat" step="any" min="-90" max="90" placeholder="30.0444">
+                        </div>
+                        <div class="form-group">
+                            <label for="companyLng">خط الطول (Longitude)</label>
+                            <input type="number" id="companyLng" step="any" min="-180" max="180" placeholder="31.2357">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="radiusMeters">نطاق السماح بالحضور والانصراف (بالمتر)</label>
+                        <div class="radius-presets" id="radiusPresets">
+                            <button type="button" class="preset-btn" data-radius="50">50 متر</button>
+                            <button type="button" class="preset-btn" data-radius="100">100 متر</button>
+                            <button type="button" class="preset-btn" data-radius="200">200 متر</button>
+                            <button type="button" class="preset-btn" data-radius="500">500 متر</button>
+                        </div>
+                        <input type="number" id="radiusMeters" min="10" max="50000" step="5" value="100" required>
+                        <span class="field-hint">يمكنك اختيار مسافة جاهزة أو إدخال أي مسافة مخصصة (من 10 إلى 50,000 متر).</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="maxAccuracyMeters">الحد الأقصى لدقة GPS المقبولة (بالمتر)</label>
+                        <input type="number" id="maxAccuracyMeters" min="10" max="2000" step="5" value="150" required>
+                        <span class="field-hint">يرفض النظام تلقائياً أي تسجيل إذا كانت دقة إشارة GPS أسوأ من هذه القيمة لمنع التلاعب أو الإشارات غير الدقيقة.</span>
+                    </div>
+
+                    <div class="btn-row">
+                        <button type="submit" id="saveSettingsBtn" class="btn-primary">
+                            <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script type="module" src="smart-attendance-settings.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

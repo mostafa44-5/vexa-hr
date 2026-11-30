@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - كشف الحضور الشهري</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- مكتبة تصدير الجدول إلى إكسيل -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        :root { 
+            --primary: #4F46E5; --secondary: #06B6D4; --bg-color: #F8FAFC; 
+            --sidebar-bg: #FFFFFF; --card-bg: #FFFFFF; --text-main: #1E293B; 
+            --text-muted: #64748B; --border-color: #E2E8F0; --success: #10B981; --danger: #EF4444; 
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+        
+        /* القائمة الجانبية */
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-links::-webkit-scrollbar { width: 5px; }
+        .nav-links::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 15px; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+        
+        /* المحتوى الرئيسي */
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 32px; }
+        .header { display: flex; justify-content: space-between; align-items: center; background-color: var(--card-bg); padding: 20px 32px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); font-weight: 700; font-size: 16px; }
+        .btn-back { background-color: #EEF2FF; color: var(--primary); padding: 10px 20px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; transition: 0.3s; }
+        .btn-back:hover { background-color: var(--primary); color: white; transform: translateX(-5px); }
+        .page-header { display: flex; justify-content: space-between; align-items: flex-end; }
+        .page-title h1 { font-size: 26px; margin-bottom: 8px; font-weight: 800; color: var(--primary); }
+        .page-title p { color: var(--text-muted); font-size: 15px; font-weight: 500; }
+        
+        /* أدوات التحكم */
+        .controls-section { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; background-color: var(--card-bg); padding: 20px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .filter-group { display: flex; align-items: center; gap: 16px; }
+        .month-filter { display: flex; align-items: center; gap: 10px; background: #F8FAFC; padding: 12px 20px; border-radius: 10px; border: 1px solid var(--border-color); }
+        .month-filter input { border: none; outline: none; font-size: 16px; font-weight: 700; color: var(--text-main); background: transparent; cursor: pointer; }
+        
+        .btn-action { background-color: var(--primary); color: white; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 8px; transition: 0.3s; font-size: 14px; }
+        .btn-action:hover { background-color: #4338CA; transform: translateY(-2px); }
+        .btn-excel { background-color: #10B981; }
+        .btn-excel:hover { background-color: #059669; }
+        .btn-details { background-color: #EEF2FF; color: var(--primary); padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; border: none; cursor: pointer; transition: 0.3s; }
+        .btn-details:hover { background-color: var(--primary); color: white; }
+
+        .search-box { flex: 1; min-width: 250px; position: relative; }
+        .search-box input { width: 100%; padding: 14px 45px 14px 20px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; font-size: 15px; font-weight: 500; transition: 0.3s; background-color: #F8FAFC; }
+        .search-box input:focus { border-color: var(--primary); background-color: #FFFFFF; }
+        .search-box i { position: absolute; right: 18px; top: 16px; color: var(--text-muted); }
+
+        /* الجدول والإحصائيات */
+        .table-section { background-color: var(--card-bg); border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); padding: 24px; overflow-x: auto; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        th, td { padding: 18px 16px; text-align: right; font-size: 15px; font-weight: 600; }
+        th { color: var(--text-muted); font-weight: 700; background-color: #F1F5F9; border-bottom: 2px solid var(--border-color); }
+        th:first-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+        th:last-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
+        td { border-bottom: 1px solid #F1F5F9; color: var(--text-main); vertical-align: middle; }
+        tbody tr:hover { background-color: #F8FAFC; }
+        
+        .num-badge { padding: 6px 12px; border-radius: 8px; font-weight: 800; display: inline-block; min-width: 40px; text-align: center; }
+        .badge-green { background-color: #D1FAE5; color: #059669; }
+        .badge-red { background-color: #FEE2E2; color: #DC2626; }
+        
+        .loader { text-align: center; padding: 40px; color: var(--text-muted); display: none; }
+        .loader i { font-size: 32px; color: var(--primary); margin-bottom: 10px; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* ================= النافذة المنبثقة للتفاصيل اليومية ================= */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center; }
+        .modal-content { background-color: var(--card-bg); padding: 32px; border-radius: 20px; width: min(800px, calc(100vw - 32px)); max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); animation: modalFadeIn 0.3s ease; }
+        @keyframes modalFadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; flex-shrink: 0; }
+        .modal-header h2 { font-weight: 800; font-size: 22px; color: var(--text-main); }
+        .close-btn { font-size: 28px; cursor: pointer; color: var(--text-muted); transition: 0.3s; }
+        .close-btn:hover { color: var(--danger); }
+        .modal-body { overflow-y: auto; flex: 1; padding-right: 5px; }
+        .modal-body::-webkit-scrollbar { width: 6px; }
+        .modal-body::-webkit-scrollbar-thumb { background-color: var(--border-color); border-radius: 10px; }
+        
+        /* بادجات الحالة داخل التفاصيل */
+        .status-badge { padding: 6px 12px; border-radius: 30px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+        .s-present { background-color: #D1FAE5; color: #059669; }
+        .s-absent { background-color: #FEE2E2; color: #DC2626; }
+        .s-leave { background-color: #FEF3C7; color: #D97706; }
+        .s-holiday { background-color: #F3E8FF; color: #7C3AED; }
+        .s-weekend { background-color: #F1F5F9; color: #475569; }
+
+        /* ================= Responsive ================= */
+        @media (max-width: 900px) {
+            .sidebar {
+                width: 230px;
+            }
+
+            .main-content {
+                margin-right: 230px;
+                padding: 20px;
+            }
+
+            .controls-section {
+                align-items: stretch;
+            }
+
+            .filter-group {
+                width: 100%;
+                flex-wrap: wrap;
+            }
+
+            .search-box {
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 680px) {
+            body {
+                display: block;
+            }
+
+            .sidebar {
+                position: relative;
+                width: 100%;
+                height: auto;
+                border-left: none;
+                border-bottom: 1px solid var(--border-color);
+                padding-top: 12px;
+            }
+
+            .logo-container {
+                padding-bottom: 14px;
+            }
+
+            .nav-links {
+                max-height: 190px;
+                overflow-y: auto;
+            }
+
+            .nav-item {
+                padding: 11px 18px;
+            }
+
+            .main-content {
+                margin-right: 0;
+                padding: 14px;
+                gap: 18px;
+            }
+
+            .header,
+            .page-header {
+                align-items: flex-start;
+                gap: 12px;
+                flex-direction: column;
+            }
+
+            .header {
+                padding: 16px;
+            }
+
+            .page-title h1 {
+                font-size: 22px;
+            }
+
+            .controls-section {
+                padding: 14px;
+            }
+
+            .filter-group {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+
+            .month-filter,
+            .btn-action,
+            .search-box {
+                width: 100%;
+            }
+
+            .table-section {
+                padding: 10px;
+            }
+
+            table {
+                min-width: 680px;
+            }
+
+            .modal-content {
+                padding: 18px;
+            }
+
+            .modal-header h2 {
+                font-size: 18px;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+    
+    <aside class="sidebar">
+        <!-- القائمة الجانبية كما هي -->
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item active"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item" id="navEssAdmin"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);"><a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a></li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-file-contract" style="color: var(--primary); margin-left: 8px;"></i> كشف الحضور الشهري</div>
+            <a href="attendance.html" class="btn-back"><i class="fa-solid fa-arrow-right"></i> عودة لسجل اليوم</a>
+        </div>
+        
+        <div class="page-header">
+            <div class="page-title">
+                <h1>إحصائيات الحضور والغياب</h1>
+                <p>ملخص شهري لعدد أيام حضور وغياب كل موظف، مع إمكانية عرض التفاصيل اليومية</p>
+            </div>
+        </div>
+
+        <div class="controls-section">
+            <div class="filter-group">
+                <div class="month-filter">
+                    <i class="fa-solid fa-calendar-days" style="color: var(--text-muted);"></i>
+                    <input type="month" id="filterMonth">
+                </div>
+                <button class="btn-action" id="generateReportBtn"><i class="fa-solid fa-rotate-right"></i> تحديث التقرير</button>
+            </div>
+            
+            <div class="filter-group">
+                <div class="search-box">
+                    <i class="fa-solid fa-search"></i>
+                    <input type="text" id="searchInput" placeholder="ابحث باسم الموظف للوصول السريع...">
+                </div>
+                <button class="btn-action btn-excel" id="exportExcelBtn"><i class="fa-solid fa-file-excel"></i> تصدير Excel</button>
+            </div>
+        </div>
+
+        <div class="table-section">
+            <div class="loader" id="loader">
+                <i class="fa-solid fa-circle-notch"></i>
+                <p>جاري تجميع وحساب البيانات للشهر المحدد...</p>
+            </div>
+            
+            <table id="reportTable">
+                <thead>
+                    <tr>
+                        <th>اسم الموظف</th>
+                        <th>القسم</th>
+                        <th style="text-align: center;">أيام الحضور</th>
+                        <th style="text-align: center;">أيام الغياب</th>
+                        <th style="text-align: center;">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="reportTableBody">
+                    <tr><td colspan='5' style='text-align:center; padding: 40px;'>يرجى تحديد الشهر والضغط على "تحديث التقرير"</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- نافذة عرض التفاصيل اليومية للموظف -->
+    <div id="detailsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>سجل تفصيلي: <span id="modalEmpName" style="color: var(--primary);"></span></h2>
+                <span class="close-btn" id="closeModalBtn">&times;</span>
+            </div>
+            <div class="modal-body">
+                <table style="margin-top: 0;">
+                    <thead>
+                        <tr>
+                            <th>التاريخ</th>
+                            <th>اليوم</th>
+                            <th>الحالة</th>
+                            <th>ملاحظات / وقت الدخول</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detailsTableBody">
+                        <!-- التفاصيل هتنزل هنا بالبرمجة -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="attendance-report.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

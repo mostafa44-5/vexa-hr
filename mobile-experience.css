@@ -1,0 +1,402 @@
+/* ============================================================================
+   Vexa HR – Unified Mobile-First Responsive Design System & Touch UX
+   Breakpoints:
+     - 320px–359px   (Small Phones)
+     - 360px–389px   (Medium Phones)
+     - 390px–479px   (Large Phones)
+     - 480px–767px   (XL Phones)
+     - 768px–1023px  (Tablets / iPad)
+     - 1024px–1279px (Small Desktop)
+     - 1280px+       (Desktop — Preserves Existing Layout 100%)
+   Brand Palette: Vexa Blue (#2563eb) / White (#ffffff) / Turquoise (#06b6d4)
+   ============================================================================ */
+
+:root {
+    --vexa-m-blue: #2563eb;
+    --vexa-m-turq: #06b6d4;
+    --vexa-m-nav-h: 66px;
+}
+
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(37, 99, 235, 0.12);
+}
+
+img, svg, canvas, video {
+    max-width: 100%;
+}
+
+/* Offline Connectivity Banner */
+.vexa-offline-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    background: #b91c1c;
+    color: #fff;
+    text-align: center;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.vexa-offline-bar.visible { display: flex; }
+
+/* PWA Install Prompt Bar */
+.vexa-install-bar {
+    position: fixed;
+    bottom: calc(var(--vexa-m-nav-h) + env(safe-area-inset-bottom, 0px) + 10px);
+    left: 12px;
+    right: 12px;
+    z-index: 950;
+    background: linear-gradient(135deg, #1d4ed8, #0891b2);
+    color: #fff;
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+}
+.vexa-install-bar.visible { display: flex; }
+.vexa-install-bar button {
+    min-height: 38px;
+    padding: 6px 14px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+}
+.vexa-install-accept { background: #fff; color: #1d4ed8; }
+.vexa-install-close { background: rgba(255,255,255,0.2); color: #fff; }
+
+/* Bottom Navigation Bar (Hidden on Desktop >= 1024px) */
+.vexa-bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 900;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid #dbeafe;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+}
+
+.vexa-bnav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 4px 2px;
+    color: #64748b;
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.18s ease;
+    font-family: inherit;
+}
+.vexa-bnav-item i { font-size: 18px; }
+.vexa-bnav-item.active {
+    color: var(--vexa-m-blue);
+    background: #eff6ff;
+}
+.vexa-bnav-badge {
+    position: absolute;
+    top: 3px;
+    inset-inline-end: 18%;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    line-height: 17px;
+    text-align: center;
+    display: none;
+}
+.vexa-bnav-badge.show { display: inline-block; }
+
+/* Slide-Up "More" Bottom Sheet Drawer */
+.vexa-more-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 960;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+.vexa-more-backdrop.open { opacity: 1; pointer-events: auto; }
+
+.vexa-more-drawer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 970;
+    background: #ffffff;
+    border-radius: 22px 22px 0 0;
+    padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    max-height: 80dvh;
+    overflow-y: auto;
+    transform: translateY(105%);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.18);
+}
+.vexa-more-drawer.open { transform: translateY(0); }
+.vexa-more-handle {
+    width: 42px;
+    height: 5px;
+    background: #cbd5e1;
+    border-radius: 999px;
+    margin: 0 auto 14px;
+}
+.vexa-more-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+.vexa-more-header h3 { font-size: 16px; font-weight: 800; color: #0f172a; }
+.vexa-more-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+.vexa-more-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+}
+.vexa-more-link i {
+    width: 22px;
+    text-align: center;
+    color: var(--vexa-m-blue);
+    font-size: 16px;
+}
+.vexa-more-link.active {
+    background: #eff6ff;
+    border-color: var(--vexa-m-blue);
+    color: var(--vexa-m-blue);
+}
+.vexa-more-link.danger { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
+.vexa-more-link.danger i { color: #dc2626; }
+
+/* Dark Mode for Mobile Shell */
+body.dark-mode .vexa-bottom-nav {
+    background: rgba(15, 23, 42, 0.96);
+    border-top-color: #334155;
+}
+body.dark-mode .vexa-bnav-item { color: #94a3b8; }
+body.dark-mode .vexa-bnav-item.active { color: #38bdf8; background: #1e293b; }
+body.dark-mode .vexa-more-drawer { background: #0f172a; color: #f8fafc; }
+body.dark-mode .vexa-more-header h3 { color: #f8fafc; }
+body.dark-mode .vexa-more-link { background: #1e293b; border-color: #334155; color: #f8fafc; }
+
+/* ============================================================================
+   Tablet & Mobile Breakpoint: <= 1023px (iPad, Tablets, All Phones)
+   ============================================================================ */
+@media (max-width: 1023px) {
+    body.vexa-has-bnav {
+        padding-bottom: calc(var(--vexa-m-nav-h) + env(safe-area-inset-bottom, 0px) + 12px) !important;
+    }
+    .vexa-bottom-nav { display: grid; }
+
+    /* Hide desktop fixed sidebar on mobile/tablet; accessible via More Drawer */
+    .sidebar {
+        display: none !important;
+    }
+    .main-content, main, .content-area {
+        margin-right: 0 !important;
+        margin-left: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 14px 14px 24px !important;
+    }
+
+    /* Touch-friendly controls (prevent iOS Safari 16px zoom) */
+    input, select, textarea {
+        font-size: 16px !important;
+        min-height: 44px;
+    }
+    button, .btn, .tab-btn, .chip-btn {
+        min-height: 42px;
+    }
+
+    /* Scrollable tabs bar on mobile/tablet */
+    .tabs-bar, .nav-tabs {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 6px;
+    }
+    .tabs-bar::-webkit-scrollbar, .nav-tabs::-webkit-scrollbar { display: none; }
+    .tab-btn { white-space: nowrap; flex-shrink: 0; }
+
+    /* Vexa AI Mobile Chat Adaptation */
+    .ai-layout {
+        grid-template-columns: 1fr !important;
+    }
+    .conv-panel {
+        max-height: 180px !important;
+    }
+    .chat-box {
+        height: calc(100dvh - 210px) !important;
+        min-height: 440px;
+    }
+    .suggested-bar {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    .chip-btn { white-space: nowrap; flex-shrink: 0; }
+
+    /* Responsive Modals / SweetAlert2 */
+    .swal2-popup {
+        width: 94vw !important;
+        max-width: 460px !important;
+        padding: 18px 14px !important;
+    }
+    .modal-content, .modal-box {
+        width: 94vw !important;
+        max-width: 94vw !important;
+        max-height: 88dvh !important;
+        overflow-y: auto !important;
+    }
+}
+
+/* ============================================================================
+   XL Phones & Down: <= 767px (480px–767px, 390px–479px, 360px–389px, 320px–359px)
+   ============================================================================ */
+@media (max-width: 767px) {
+    .page-header, .top-bar, .header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        padding: 14px !important;
+        gap: 10px !important;
+    }
+    .header-controls {
+        width: 100%;
+        justify-content: stretch;
+    }
+    .header-controls > * {
+        flex: 1 1 auto;
+    }
+
+    .kpi-grid, .summary-grid, .grid-cards, .charts-grid, .cat-grid, .wf-grid, .form-grid, .hero-grid {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+
+    /* Convert wide tables into stacked Mobile Cards automatically */
+    table.vexa-card-table thead {
+        display: none !important;
+    }
+    table.vexa-card-table,
+    table.vexa-card-table tbody,
+    table.vexa-card-table tr,
+    table.vexa-card-table td {
+        display: block !important;
+        width: 100% !important;
+    }
+    table.vexa-card-table tr {
+        background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-color, #dbeafe);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    table.vexa-card-table td {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 0 !important;
+        border-bottom: 1px dashed #e2e8f0 !important;
+        text-align: end !important;
+    }
+    table.vexa-card-table td:last-child {
+        border-bottom: none !important;
+        padding-bottom: 2px !important;
+    }
+    table.vexa-card-table td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        font-size: 12px;
+        color: var(--text-muted, #64748b);
+        text-align: start;
+        flex-shrink: 0;
+    }
+    body.dark-mode table.vexa-card-table tr {
+        background: #1e293b;
+        border-color: #334155;
+    }
+    body.dark-mode table.vexa-card-table td {
+        border-bottom-color: #334155 !important;
+    }
+}
+
+/* ============================================================================
+   Large Phones: 390px–479px
+   ============================================================================ */
+@media (max-width: 479px) {
+    .page-title h1 { font-size: 18px !important; }
+    .card { padding: 14px !important; border-radius: 12px !important; }
+    .vexa-more-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
+
+/* ============================================================================
+   Medium Phones: 360px–389px
+   ============================================================================ */
+@media (max-width: 389px) {
+    .vexa-bnav-item { font-size: 10px; }
+    .vexa-bnav-item i { font-size: 16px; }
+}
+
+/* ============================================================================
+   Small Phones: 320px–359px
+   ============================================================================ */
+@media (max-width: 359px) {
+    .main-content, main { padding: 10px 10px 20px !important; }
+    .vexa-more-grid { grid-template-columns: 1fr; }
+    .vexa-bnav-item { font-size: 9.5px; }
+}
+
+/* ============================================================================
+   Small Desktops: 1024px–1279px (Tighter Padding, Sidebar Preserved)
+   ============================================================================ */
+@media (min-width: 1024px) and (max-width: 1279px) {
+    .main-content { padding: 18px 20px; }
+}

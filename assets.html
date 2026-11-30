@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - إدارة العهد والأصول</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root { --primary: #4F46E5; --secondary: #06B6D4; --bg-color: #F8FAFC; --sidebar-bg: #FFFFFF; --card-bg: #FFFFFF; --text-main: #1E293B; --text-muted: #64748B; --border-color: #E2E8F0; --success: #10B981; --warning: #F59E0B; --danger: #EF4444; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* القائمة الجانبية */
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 800; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-links::-webkit-scrollbar { width: 5px; }
+        .nav-links::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+
+        .nav-item { padding: 12px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 500; transition: all 0.3s; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+
+        /* المحتوى الرئيسي */
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; background-color: var(--card-bg); padding: 16px 32px; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); font-weight: bold; }
+
+        .page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .page-title h1 { font-size: 24px; margin-bottom: 4px; }
+        .page-title p { color: var(--text-muted); font-size: 14px; }
+
+        .btn-primary { background-color: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; display: flex; align-items: center; gap: 8px; transition: 0.3s; }
+        .btn-primary:hover { background-color: #4338CA; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* ملخص وفلاتر */
+        .summary-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+        .chip { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px 20px; display: flex; align-items: center; gap: 14px; }
+        .chip strong { font-size: 26px; font-weight: 900; }
+        .chip span { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+        .chip.active strong { color: #B45309; }
+        .chip.returned strong { color: #065F46; }
+
+        .controls-section { display: flex; gap: 16px; flex-wrap: wrap; background-color: var(--card-bg); padding: 16px; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .controls-section input, .controls-section select { padding: 11px 14px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; font-size: 14px; background: #F8FAFC; }
+        .controls-section input { flex: 1; min-width: 220px; }
+        .controls-section input:focus, .controls-section select:focus { border-color: var(--primary); background: #fff; }
+
+        /* الجدول */
+        .table-section { background-color: var(--card-bg); border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); padding: 24px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 16px 12px; text-align: right; border-bottom: 1px solid var(--border-color); font-size: 14px; vertical-align: middle; }
+        th { color: var(--text-muted); font-weight: 600; background-color: #F8FAFC; white-space: nowrap; }
+        .empty-cell { text-align: center; padding: 40px 12px; color: var(--text-muted); font-weight: 600; }
+        .empty-cell.error { color: var(--danger); }
+
+        .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; display: inline-block; white-space: nowrap; }
+        .badge-active { background-color: #FEF3C7; color: #B45309; }   /* مع الموظف */
+        .badge-returned { background-color: #D1FAE5; color: #065F46; } /* تم الرد */
+
+        .actions-cell { white-space: nowrap; }
+        .btn-return { background-color: #EEF2FF; color: var(--primary); border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; transition: 0.3s; }
+        .btn-return:hover { background-color: var(--primary); color: white; }
+
+        .btn-del { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 16px; transition: 0.3s; margin-right: 8px; }
+        .btn-del:hover { transform: scale(1.1); }
+
+        /* النافذة المنبثقة Modal */
+        .modal { display: none; position: fixed; z-index: 1000; inset: 0; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; padding: 16px; }
+        .modal-content { background-color: var(--card-bg); padding: 32px; border-radius: 16px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; }
+        .close-btn { font-size: 24px; cursor: pointer; color: var(--text-muted); background: none; border: none; line-height: 1; }
+        .close-btn:hover { color: var(--danger); }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="logo-container">
+            <a href="index.html" class="vexa-logo" dir="ltr">VEXA</a>
+        </div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item" id="navEssAdmin"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item active"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);">
+                    <i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-laptop" style="color: var(--primary);"></i> إدارة العهد وأصول الشركة</div>
+        </div>
+
+        <div class="page-header">
+            <div class="page-title">
+                <h1>سجل العهد المُسلمة للموظفين</h1>
+                <p>متابعة اللابتوبات، الهواتف، والسيارات المسلمة لفريق العمل</p>
+            </div>
+            <button type="button" class="btn-primary" id="openAssetModalBtn">
+                <i class="fa-solid fa-plus"></i> تسليم عهدة جديدة
+            </button>
+        </div>
+
+        <!-- ملخص سريع -->
+        <div class="summary-bar">
+            <div class="chip"><strong id="statTotal">0</strong><span>إجمالي العهد</span></div>
+            <div class="chip active"><strong id="statActive">0</strong><span>مع الموظفين</span></div>
+            <div class="chip returned"><strong id="statReturned">0</strong><span>تم ردها</span></div>
+        </div>
+
+        <!-- البحث والفلترة -->
+        <div class="controls-section">
+            <input type="text" id="searchInput" placeholder="ابحث باسم الموظف أو نوع العهدة أو السيريال..." autocomplete="off" aria-label="بحث">
+            <select id="statusFilter" aria-label="فلتر الحالة">
+                <option value="all">كل الحالات</option>
+                <option value="active">مع الموظف</option>
+                <option value="returned">تم الرد</option>
+            </select>
+        </div>
+
+        <div class="table-section">
+            <table>
+                <thead>
+                    <tr>
+                        <th>الموظف</th>
+                        <th>نوع العهدة</th>
+                        <th>الوصف / السيريال</th>
+                        <th>تاريخ التسليم</th>
+                        <th>الحالة</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="assetsTableBody" aria-live="polite">
+                    <tr><td colspan="6" class="empty-cell">جاري تحميل البيانات...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- نافذة إضافة عهدة -->
+    <div id="assetModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>تسليم عهدة جديدة</h2>
+                <button type="button" class="close-btn" id="closeAssetModal" aria-label="إغلاق">&times;</button>
+            </div>
+            <form id="assetForm">
+                <div class="form-group">
+                    <label for="assetEmp">اختر الموظف المستلم</label>
+                    <select id="assetEmp" required>
+                        <option value="">جاري التحميل...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="assetType">نوع العهدة</label>
+                    <select id="assetType" required>
+                        <option value="لابتوب">لابتوب / كمبيوتر</option>
+                        <option value="هاتف محمول">هاتف محمول / خط</option>
+                        <option value="سيارة">سيارة</option>
+                        <option value="شاشة / ملحقات">شاشة / ملحقات</option>
+                        <option value="أخرى">أخرى</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="assetDesc">الوصف أو رقم السيريال (Serial Number)</label>
+                    <input type="text" id="assetDesc" required placeholder="مثال: Dell Latitude 5420 - SN: 12345ABC">
+                </div>
+                <div class="form-group">
+                    <label for="assetDate">تاريخ التسليم</label>
+                    <input type="date" id="assetDate" required>
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center;">حفظ وتسجيل العهدة</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="assets.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

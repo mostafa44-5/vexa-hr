@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - بوابة التوظيف</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        :root { --primary: #4F46E5; --secondary: #06B6D4; --bg-color: #F1F5F9; --card-bg: #FFFFFF; --text-main: #1E293B; --border-color: #E2E8F0; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', Tahoma, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        .apply-card { background: var(--card-bg); padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 500px; border: 1px solid var(--border-color); }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-align: center; display: block; margin-bottom: 8px; }
+        .card-header { text-align: center; margin-bottom: 30px; }
+        .card-header p { color: #64748B; font-size: 14px; }
+        
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; transition: 0.3s; background-color: #F8FAFC; font-family: inherit; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); background-color: white; }
+        .form-group input[type="file"] { padding: 9px; background: white; }
+        
+        .btn-submit { background-color: var(--primary); color: white; border: none; padding: 14px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 16px; transition: 0.3s; }
+        .btn-submit:hover { background-color: #4338CA; }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <div class="apply-card">
+        <div class="card-header">
+            <span class="vexa-logo" dir="ltr">VEXA Careers</span>
+            <p>انضم إلى فريق عملنا المتميز</p>
+        </div>
+        
+        <form id="applyForm">
+            <div class="form-group">
+                <label>الاسم بالكامل</label>
+                <input type="text" id="appName" required placeholder="اكتب اسمك الثلاثي">
+            </div>
+            <div class="form-group">
+                <label>البريد الإلكتروني</label>
+                <input type="email" id="appEmail" required dir="ltr" placeholder="example@mail.com">
+            </div>
+            <div class="form-group">
+                <label>رقم الهاتف</label>
+                <input type="text" id="appPhone" required placeholder="01xxxxxxxxx">
+            </div>
+            <div class="form-group">
+                <label>الوظيفة المتقدم إليها</label>
+                <input type="text" id="appRole" required placeholder="مثال: مهندس موقع، محاسب، HR...">
+            </div>
+            <div class="form-group">
+                <label>السيرة الذاتية (CV) - PDF فقط</label>
+                <input type="file" id="appCV" accept=".pdf" required>
+            </div>
+            
+            <button type="submit" class="btn-submit"><i class="fa-solid fa-paper-plane"></i> إرسال الطلب</button>
+        </form>
+    </div>
+
+    <script type="module" src="apply.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

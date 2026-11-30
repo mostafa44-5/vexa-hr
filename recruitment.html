@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - نظام التوظيف والمقابلات (ATS)</title>
+    
+    <!-- المكتبات والخطوط -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        :root { 
+            --primary: #4F46E5; 
+            --bg-color: #F8FAFC; 
+            --sidebar-bg: #FFFFFF; 
+            --card-bg: #FFFFFF; 
+            --text-main: #1E293B; 
+            --border-color: #E2E8F0; 
+            --danger: #EF4444; 
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', Tahoma, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+        
+        /* القائمة الجانبية */
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 800; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), #06B6D4); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-links::-webkit-scrollbar { width: 5px; }
+        .nav-links::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+        
+        /* border-right ثابت من البداية (شفاف) عشان الهوفر ميعملش layout shift للمحتوى */
+        .nav-item { padding: 12px 24px; display: flex; align-items: center; gap: 16px; color: #64748B; text-decoration: none; font-weight: 500; transition: all 0.3s; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right-color: var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+        
+        /* المحتوى الرئيسي */
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+        .header { display: flex; justify-content: space-between; align-items: center; background-color: var(--card-bg); padding: 16px 32px; border-radius: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); font-weight: bold; }
+        
+        /* لوحة التوظيف (Kanban Board) */
+        .kanban-board { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 20px; min-height: 500px; }
+        
+        .kanban-column { background-color: #F1F5F9; border-radius: 12px; width: 300px; min-width: 300px; display: flex; flex-direction: column; max-height: 80vh; border: 1px solid var(--border-color); }
+        .column-header { padding: 16px; font-weight: bold; border-bottom: 2px solid; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center; }
+        .column-header span { background: white; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+        
+        #col-new .column-header { border-color: #3B82F6; color: #1D4ED8; }
+        #col-interview .column-header { border-color: #F59E0B; color: #B45309; }
+        #col-accepted .column-header { border-color: #10B981; color: #047857; }
+        #col-rejected .column-header { border-color: #EF4444; color: #B91C1C; }
+        
+        .column-body { padding: 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: 200px; }
+
+        .empty-hint { text-align: center; color: #94A3B8; font-size: 13px; padding: 20px 0; }
+        
+        /* كارت المتقدم */
+        .applicant-card { background: white; padding: 16px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: 1px solid var(--border-color); cursor: grab; transition: 0.2s; position: relative; }
+        .applicant-card:active { cursor: grabbing; transform: scale(0.98); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .applicant-card h4 { font-size: 16px; margin-bottom: 4px; color: var(--text-main); }
+        .applicant-card p { font-size: 13px; color: #64748B; margin-bottom: 8px; }
+        .applicant-card .role-badge { background: #EEF2FF; color: var(--primary); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; display: inline-block; margin-bottom: 12px; }
+        
+        .card-actions { display: flex; gap: 8px; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 12px; }
+        .btn-cv { background: #F8FAFC; border: 1px solid var(--border-color); padding: 6px; border-radius: 6px; color: var(--text-main); font-size: 12px; text-decoration: none; text-align: center; flex: 1; font-weight: bold; transition: 0.3s; }
+        .btn-cv:hover { background: var(--primary); color: white; border-color: var(--primary); }
+        .btn-cv.disabled { opacity: 0.5; pointer-events: none; }
+        
+        .btn-hire { background: #10B981; color: white; border: none; padding: 6px; border-radius: 6px; font-size: 12px; cursor: pointer; flex: 1; font-weight: bold; display: none; }
+        .btn-hire:hover { background: #059669; }
+        
+        /* تأثير السحب والإفلات */
+        .drag-over { background-color: #E2E8F0; border: 2px dashed #94A3B8; }
+
+        .loading-hint { color: #64748B; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <!-- القائمة الجانبية الموحدة -->
+    <aside class="sidebar">
+        <div class="logo-container">
+            <a href="index.html" class="vexa-logo" dir="ltr">VEXA</a>
+        </div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item active"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item" id="navEssAdmin"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);">
+                    <i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-briefcase" style="color: var(--primary);"></i> نظام تتبع المتقدمين (ATS)</div>
+            <div id="loadingHint" class="loading-hint"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل المتقدمين...</div>
+        </div>
+        
+        <p style="color: #64748B; margin-top: -10px;">قم بسحب وإفلات كروت المتقدمين لنقلهم بين مراحل التوظيف المختلفة.</p>
+
+        <div class="kanban-board">
+            <!-- عمود: طلبات جديدة -->
+            <div class="kanban-column" id="col-new" data-status="جديد">
+                <div class="column-header">طلبات جديدة <span id="count-new">0</span></div>
+                <div class="column-body"></div>
+            </div>
+
+            <!-- عمود: مقابلة -->
+            <div class="kanban-column" id="col-interview" data-status="مقابلة">
+                <div class="column-header">قيد المقابلة <span id="count-interview">0</span></div>
+                <div class="column-body"></div>
+            </div>
+
+            <!-- عمود: مقبول -->
+            <div class="kanban-column" id="col-accepted" data-status="مقبول">
+                <div class="column-header">مقبول (قيد التعيين) <span id="count-accepted">0</span></div>
+                <div class="column-body"></div>
+            </div>
+
+            <!-- عمود: مرفوض -->
+            <div class="kanban-column" id="col-rejected" data-status="مرفوض">
+                <div class="column-header">مرفوض / أرشفة <span id="count-rejected">0</span></div>
+                <div class="column-body"></div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module" src="recruitment.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

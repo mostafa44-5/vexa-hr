@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - إعدادات الحساب</title>
+
+    <!-- المكتبات والخطوط -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        /* الألوان الأساسية */
+        :root {
+            --primary: #4F46E5;
+            --bg-color: #F8FAFC;
+            --card-bg: #FFFFFF;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+            --border-color: #E2E8F0;
+            --danger: #DC2626;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Tajawal', Tahoma, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* كارت الإعدادات */
+        .profile-card {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 600px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* زر العودة */
+        .back-btn {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: bold;
+            margin-bottom: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background-color: #EEF2FF;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-family: inherit;
+            transition: 0.3s;
+        }
+
+        .back-btn:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        /* النماذج والإدخال */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text-main);
+            font-size: 14px;
+        }
+
+        .form-group .hint {
+            display: block;
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .form-group .error-text {
+            display: none;
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--danger);
+        }
+
+        .form-group.invalid .error-text {
+            display: block;
+        }
+
+        .form-group.invalid input {
+            border-color: var(--danger);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            outline: none;
+            font-family: inherit;
+            font-size: 15px;
+            transition: 0.3s;
+            background-color: var(--bg-color);
+        }
+
+        .form-group input:focus {
+            border-color: var(--primary);
+            background-color: white;
+        }
+
+        .form-group input:disabled {
+            background-color: #E2E8F0;
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        /* زر الحفظ */
+        .btn-submit {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            font-size: 16px;
+            transition: 0.3s;
+            margin-top: 10px;
+            font-family: inherit;
+        }
+
+        .btn-submit:hover {
+            background-color: #4338CA;
+        }
+
+        .btn-submit:disabled {
+            background-color: #9CA3AF;
+            cursor: not-allowed;
+        }
+
+        /* حالة تحميل البيانات الأولية */
+        .loading-overlay {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <div class="profile-card">
+
+        <!-- زر العودة للصفحة السابقة -->
+        <button type="button" id="backBtn" class="back-btn">
+            <i class="fa-solid fa-arrow-right"></i> عودة للصفحة السابقة
+        </button>
+
+        <h2 style="margin-bottom: 24px; color: var(--primary); font-size: 22px;">
+            <i class="fa-solid fa-user-gear"></i> إعدادات الحساب وتغيير كلمة المرور
+        </h2>
+
+        <div id="loadingState" class="loading-overlay">
+            <i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل بياناتك...
+        </div>
+
+        <form id="profileForm" autocomplete="off">
+
+            <!-- حقل مخفي لمساعدة المتصفح على التعرف على اسم المستخدم مع حقل كلمة المرور -->
+            <input type="text" id="hiddenUsername" name="username" autocomplete="username" style="display:none">
+
+            <!-- حقل الاسم (مغلق لمنع التعديل) -->
+            <div class="form-group">
+                <label for="profName">الاسم الرباعي</label>
+                <input type="text" id="profName" disabled autocomplete="off">
+            </div>
+
+            <!-- حقل رقم الهاتف -->
+            <div class="form-group" id="phoneGroup">
+                <label for="profPhone">رقم الهاتف</label>
+                <input
+                    type="tel"
+                    id="profPhone"
+                    required
+                    autocomplete="tel"
+                    inputmode="tel"
+                    pattern="^01[0-9]{9}$"
+                    maxlength="11"
+                    placeholder="أدخل رقم الهاتف الجديد"
+                    disabled>
+                <span class="error-text">رقم الهاتف غير صحيح، يجب أن يتكون من 11 رقم ويبدأ بـ 01</span>
+            </div>
+
+            <!-- حقل كلمة المرور الجديدة -->
+            <div class="form-group" id="passwordGroup">
+                <label for="profPassword">كلمة المرور الجديدة (اتركها فارغة إذا لم ترد التغيير)</label>
+                <input
+                    type="password"
+                    id="profPassword"
+                    minlength="6"
+                    autocomplete="new-password"
+                    placeholder="••••••••"
+                    dir="ltr">
+                <span class="error-text">كلمة المرور يجب ألا تقل عن 6 أحرف</span>
+            </div>
+
+            <button type="submit" class="btn-submit" id="submitBtn" disabled>
+                تحديث البيانات
+            </button>
+        </form>
+
+    </div>
+
+    <!-- ربط ملف البرمجة -->
+    <script type="module" src="profile.js"></script>
+
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

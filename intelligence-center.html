@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa AI Intelligence Center - الذكاء الاستباقي والتنبؤي</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root {
+            --vexa-blue: #2563eb;
+            --vexa-blue-dark: #1d4ed8;
+            --vexa-turq: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-main: #f4f9fc;
+            --bg-card: #ffffff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #dbeafe;
+            --sidebar-width: 260px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background: var(--bg-main); color: var(--text-dark); display: flex; min-height: 100vh; }
+
+        .sidebar { width: var(--sidebar-width); background: var(--bg-card); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; right: 0; z-index: 100; transition: all 0.3s ease; }
+        .logo-container { padding: 24px 20px; text-align: center; border-bottom: 1px solid var(--border-color); }
+        .vexa-logo { font-size: 28px; font-weight: 800; text-decoration: none; letter-spacing: 1px; background: linear-gradient(135deg, var(--vexa-blue), var(--vexa-turq)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; }
+        .nav-links { list-style: none; padding: 15px 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: var(--text-muted); text-decoration: none; font-weight: 500; transition: all 0.2s; border-right: 3px solid transparent; }
+        .nav-item:hover, .nav-item.active { background: #eff6ff; color: var(--vexa-blue); border-right-color: var(--vexa-blue); font-weight: 700; }
+        .nav-item i { width: 20px; text-align: center; font-size: 16px; }
+
+        .main-content { margin-right: var(--sidebar-width); flex: 1; padding: 22px 28px; width: calc(100% - var(--sidebar-width)); transition: all 0.3s ease; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; background: linear-gradient(135deg, #ffffff 0%, #ecfeff 100%); padding: 18px 22px; border-radius: 16px; border: 1px solid #bae6fd; }
+        .page-title h1 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; color: var(--vexa-blue-dark); }
+        .page-title p { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+
+        .proactive-banner { background: linear-gradient(135deg, #1d4ed8, #0891b2); color: #fff; border-radius: 16px; padding: 20px 24px; margin-bottom: 18px; }
+        .proactive-banner h2 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
+
+        .tabs-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; background: var(--bg-card); padding: 8px; border-radius: 12px; border: 1px solid var(--border-color); }
+        .tab-btn { padding: 10px 15px; border: none; background: transparent; color: var(--text-muted); border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .tab-btn.active { background: linear-gradient(135deg, var(--vexa-blue), var(--vexa-turq)); color: #fff; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 18px; }
+        .card { background: var(--bg-card); border-radius: 14px; border: 1px solid var(--border-color); padding: 20px; margin-bottom: 18px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+        .card-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+        .btn { padding: 8px 14px; border-radius: 8px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: var(--vexa-blue); color: #fff; }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-warning { background: var(--warning); color: #fff; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-dark); }
+        .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 12.5px; font-weight: 700; }
+        .form-control { padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 13px; background: var(--bg-card); color: var(--text-dark); }
+
+        .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+        .badge-Critical, .badge-High, .badge-critical, .badge-high { background: #fee2e2; color: #991b1b; }
+        .badge-Medium, .badge-medium { background: #fef3c7; color: #92400e; }
+        .badge-Low, .badge-low, .badge-accepted, .badge-completed { background: #dcfce7; color: #166534; }
+        .badge-info { background: #e0f2fe; color: #0369a1; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px; text-align: right; border-bottom: 1px solid var(--border-color); }
+        th { background: #eff6ff; color: var(--vexa-blue-dark); font-weight: 700; }
+
+        body.dark-mode .page-header, body.dark-mode th { background: #1e293b; border-color: #334155; color: #f8fafc; }
+        @media (max-width: 960px) { .main-content { margin-right: 0; width: 100%; padding: 14px; } }
+    </style>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-solid fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item active" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-days"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="logoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <div class="page-title">
+                <h1><i class="fa-solid fa-compass" style="color:var(--vexa-turq)"></i> Vexa AI Intelligence Center – الذكاء التنبؤي ودعم القرار</h1>
+                <p>تحليلات إحصائية قابلة للتفسير، تحقق زمني (Walk-Forward Validation)، كشف الشذوذ، ومحاكاة سيناريوهات What-If</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <select id="companySelect" class="form-control" style="min-width:165px;"></select>
+                <select id="monthsRange" class="form-control">
+                    <option value="6">آخر 6 أشهر</option>
+                    <option value="12" selected>آخر 12 شهراً</option>
+                    <option value="18">آخر 18 شهراً</option>
+                </select>
+                <button class="btn btn-primary" id="savePredictionsBtn"><i class="fa-solid fa-floppy-disk"></i> حفظ لقطة التنبؤات</button>
+            </div>
+        </div>
+
+        <!-- Proactive Briefing Banner -->
+        <div class="proactive-banner" id="proactiveBanner">
+            <h2 id="briefingTitle">صباح الخير! إليك أهم ما يحتاج انتباهك اليوم</h2>
+            <div id="briefingSub" style="font-size:13px; opacity:0.95;">جاري تحليل البيانات التاريخية ومؤشرات المخاطر...</div>
+        </div>
+
+        <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="overview"><i class="fa-solid fa-bell"></i> الموجز الاستباقي وصحة HR</button>
+            <button class="tab-btn" data-tab="forecasts"><i class="fa-solid fa-chart-line"></i> التنبؤات وكشف الشذوذ</button>
+            <button class="tab-btn" data-tab="risks"><i class="fa-solid fa-shield-halved"></i> رادار المخاطر (Explainable AI)</button>
+            <button class="tab-btn" data-tab="recs"><i class="fa-solid fa-lightbulb"></i> محرك التوصيات</button>
+            <button class="tab-btn" data-tab="whatif"><i class="fa-solid fa-flask"></i> محاكاة What-If</button>
+            <button class="tab-btn" data-tab="depts"><i class="fa-solid fa-building-user"></i> ذكاء الأقسام</button>
+        </div>
+
+        <!-- TAB 1: PROACTIVE BRIEFING & HEALTH SCORE EXPLAINER -->
+        <section class="tab-panel active" id="tab-overview">
+            <div class="grid-cards" id="forecastSummaryGrid"></div>
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-bell" style="color:var(--vexa-blue)"></i> أهم 3 ملاحظات استباقية اليوم (Proactive Insights)</div></div>
+                <div id="proactiveList"></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-heart-pulse" style="color:var(--vexa-turq)"></i> تفسير تغيّر Vexa HR Health Score</div></div>
+                <div id="healthDeltaBox"></div>
+            </div>
+        </section>
+
+        <!-- TAB 2: FORECASTS & ANOMALIES -->
+        <section class="tab-panel" id="tab-forecasts">
+            <div class="grid-cards">
+                <div class="card" style="margin-bottom:0;">
+                    <div class="card-header"><div class="card-title"><i class="fa-solid fa-clock" style="color:var(--vexa-blue)"></i> اتجاه وتوقع الحضور (OLS + Validation)</div></div>
+                    <canvas id="attForecastChart" height="170"></canvas>
+                    <div id="attValidationMeta" style="font-size:12px; color:var(--text-muted); margin-top:10px;"></div>
+                </div>
+                <div class="card" style="margin-bottom:0;" id="payrollForecastCard">
+                    <div class="card-header"><div class="card-title"><i class="fa-solid fa-money-bill-wave" style="color:var(--success)"></i> توقع تكاليف الرواتب (Admin/HR فقط)</div></div>
+                    <canvas id="payForecastChart" height="170"></canvas>
+                    <div id="payValidationMeta" style="font-size:12px; color:var(--text-muted); margin-top:10px;"></div>
+                </div>
+            </div>
+            <div class="card" style="margin-top:18px;">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-wave-square" style="color:var(--warning)"></i> كشف الشذوذ الإحصائي (Z-Score Anomaly Detection)</div></div>
+                <div id="anomaliesList"></div>
+            </div>
+        </section>
+
+        <!-- TAB 3: EXPLAINABLE RISK MONITOR -->
+        <section class="tab-panel" id="tab-risks">
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-shield-halved" style="color:var(--danger)"></i> رادار مخاطر القوى العاملة (بدون تنميط فردي للموظفين)</div></div>
+                <div id="risksContainer"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: SMART RECOMMENDATIONS ENGINE -->
+        <section class="tab-panel" id="tab-recs">
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-lightbulb" style="color:var(--vexa-blue)"></i> التوصيات الذكية ودورة الاعتماد</div></div>
+                <div id="recsContainer"></div>
+            </div>
+        </section>
+
+        <!-- TAB 5: WHAT-IF SIMULATION -->
+        <section class="tab-panel" id="tab-whatif">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-flask" style="color:var(--vexa-turq)"></i> Vexa AI What-If Analysis (محاكاة معزولة — لا تعدل البيانات الفعلية)</div>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-primary" id="runSimBtn"><i class="fa-solid fa-play"></i> تشغيل المحاكاة</button>
+                        <button class="btn btn-outline" id="saveSimBtn"><i class="fa-solid fa-floppy-disk"></i> حفظ السيناريو</button>
+                    </div>
+                </div>
+                <div class="form-grid" style="margin-bottom:14px;">
+                    <div class="form-group"><label>اسم السيناريو</label><input type="text" id="simName" class="form-control" value="سيناريو توسّع الربع القادم"></div>
+                    <div class="form-group"><label>نسبة زيادة القوى العاملة (%)</label><input type="number" id="simHcPct" class="form-control" value="10" min="0" max="100"></div>
+                    <div class="form-group"><label>تعيينات إضافية مخططة (موظف)</label><input type="number" id="simHires" class="form-control" value="0" min="0" max="500"></div>
+                    <div class="form-group"><label>نسبة زيادة الرواتب (%)</label><input type="number" id="simRaisePct" class="form-control" value="5" min="0" max="100"></div>
+                    <div class="form-group"><label>تغيّر العمل الإضافي (%)</label><input type="number" id="simOtPct" class="form-control" value="-20" min="-100" max="100"></div>
+                    <div class="form-group"><label>خفض معدل الغياب (%)</label><input type="number" id="simAbsPct" class="form-control" value="15" min="0" max="100"></div>
+                </div>
+                <div id="simOutputBox"></div>
+            </div>
+        </section>
+
+        <!-- TAB 6: DEPARTMENT INTELLIGENCE -->
+        <section class="tab-panel" id="tab-depts">
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="fa-solid fa-building-user" style="color:var(--vexa-blue)"></i> ذكاء الأقسام (مقارنة موزونة بالنسب المئوية)</div></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>القسم</th><th>النشطون</th><th>معدل الحضور %</th><th>معدل التأخير %</th><th>الدوران السنوي %</th><th>إجازات معلقة</th><th id="deptPayCol">تكلفة الرواتب</th></tr>
+                        </thead>
+                        <tbody id="deptsTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="ui-enhancements.js"></script>
+    <script type="module" src="intelligence-center.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

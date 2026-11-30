@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Vexa - تقييم الأداء</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5; --secondary: #06B6D4; --bg-color: #F8FAFC;
+            --sidebar-bg: #FFFFFF; --card-bg: #FFFFFF; --text-main: #1E293B;
+            --text-muted: #64748B; --border-color: #E2E8F0;
+            --success: #10B981; --danger: #EF4444; --warning: #F59E0B;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, button, input, select, textarea, table, th, td, a { font-family: 'Tajawal', Tahoma, Arial, sans-serif !important; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* القائمة الجانبية */
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 24px 0 0 0; position: fixed; height: 100vh; right: 0; top: 0; z-index: 10; }
+        .logo-container { padding: 0 24px 24px 24px; display: flex; align-items: center; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; justify-content: center; }
+        .vexa-logo { font-size: 32px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-decoration: none; }
+        .nav-links { list-style: none; flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 24px; }
+        .nav-links::-webkit-scrollbar { width: 5px; }
+        .nav-links::-webkit-scrollbar-thumb { background-color: #CBD5E1; border-radius: 10px; }
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 16px; color: var(--text-muted); text-decoration: none; font-weight: 600; transition: all 0.3s ease; font-size: 15px; border-right: 4px solid transparent; }
+        .nav-item:hover, .nav-item.active { background-color: #F1F5F9; color: var(--primary); border-right: 4px solid var(--primary); }
+        .nav-item i { font-size: 20px; width: 24px; text-align: center; }
+
+        /* المحتوى الرئيسي */
+        .main-content { flex: 1; margin-right: 280px; padding: 32px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; background-color: var(--card-bg); padding: 20px 32px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); font-weight: 700; font-size: 16px; }
+
+        .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+        .page-title h1 { font-size: 26px; margin-bottom: 8px; font-weight: 800; color: var(--text-main); }
+        .page-title p { color: var(--text-muted); font-size: 15px; font-weight: 500; }
+
+        .btn-primary { background-color: var(--primary); color: white; border: none; padding: 12px 24px; border-radius: 10px; cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 10px; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2); }
+        .btn-primary:hover { background-color: #4338CA; transform: translateY(-2px); box-shadow: 0 6px 12px rgba(79, 70, 229, 0.3); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        /* البحث والفلترة */
+        .controls-section { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; background-color: var(--card-bg); padding: 20px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.02); }
+        .filter-group { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .month-filter { display: flex; align-items: center; gap: 10px; background: #F8FAFC; padding: 12px 20px; border-radius: 10px; border: 1px solid var(--border-color); }
+        .month-filter input { border: none; outline: none; font-size: 16px; font-weight: 700; color: var(--text-main); background: transparent; cursor: pointer; }
+
+        .search-box { flex: 1; min-width: 260px; position: relative; }
+        .search-box input { width: 100%; padding: 14px 45px 14px 20px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; font-size: 15px; font-weight: 500; transition: 0.3s; background-color: #F8FAFC; }
+        .search-box input:focus { border-color: var(--primary); background-color: #FFFFFF; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .search-box i { position: absolute; right: 18px; top: 16px; color: var(--text-muted); }
+
+        /* الجدول */
+        .table-section { background-color: var(--card-bg); border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); padding: 24px; overflow-x: auto; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 800px; }
+        th, td { padding: 16px 12px; text-align: right; font-size: 14px; font-weight: 600; }
+        th { color: var(--text-muted); font-weight: 700; background-color: #F1F5F9; border-bottom: 2px solid var(--border-color); white-space: nowrap; }
+        th:first-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+        th:last-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
+        td { border-bottom: 1px solid #F1F5F9; color: var(--text-main); vertical-align: middle; }
+        tbody tr:hover { background-color: #F8FAFC; }
+
+        .empty-cell { text-align: center; padding: 40px 16px; color: var(--text-muted); font-weight: 700; }
+        .empty-cell.error { color: var(--danger); }
+
+        /* تقييم النجوم والنسب */
+        .score-badge { padding: 6px 12px; border-radius: 8px; font-weight: 900; font-size: 15px; display: inline-block; min-width: 50px; text-align: center; direction: ltr; }
+        .score-excellent { background-color: #D1FAE5; color: #059669; }
+        .score-good { background-color: #E0E7FF; color: #4338CA; }
+        .score-avg { background-color: #FEF3C7; color: #D97706; }
+        .score-poor { background-color: #FEE2E2; color: #DC2626; }
+
+        .actions-cell { display: flex; gap: 8px; }
+        .btn-icon { background: #F1F5F9; border: none; cursor: pointer; font-size: 14px; width: 34px; height: 34px; border-radius: 8px; transition: 0.3s; display: flex; align-items: center; justify-content: center; }
+        .btn-view { color: var(--primary); }
+        .btn-view:hover { background: var(--primary); color: white; }
+        .btn-delete { color: var(--text-muted); }
+        .btn-delete:hover { background: var(--danger); color: white; }
+
+        /* النافذة المنبثقة للتقييم */
+        .modal { display: none; position: fixed; z-index: 1000; inset: 0; background-color: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 16px; }
+        .modal-content { background-color: var(--card-bg); padding: 32px; border-radius: 20px; width: min(600px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); animation: modalFadeIn 0.3s ease; }
+        @keyframes modalFadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; }
+        .modal-header h2 { font-weight: 800; font-size: 22px; color: var(--primary); }
+        .close-btn { font-size: 26px; line-height: 1; cursor: pointer; color: var(--text-muted); transition: 0.3s; background: none; border: none; }
+        .close-btn:hover { color: var(--danger); }
+
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 700; font-size: 14px; color: #334155; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 14px; border: 1px solid var(--border-color); border-radius: 10px; outline: none; font-size: 15px; font-weight: 500; transition: all 0.3s ease; background-color: #F8FAFC; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); background-color: #FFFFFF; }
+
+        /* شريط التقييم (Sliders) */
+        .rating-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; padding: 12px; background: #F8FAFC; border-radius: 10px; border: 1px solid var(--border-color); }
+        .rating-label { font-weight: 700; font-size: 14px; flex: 1; }
+        .rating-slider { flex: 2; margin: 0 16px; }
+        .rating-slider input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--primary); }
+        .rating-value { font-weight: 900; color: var(--primary); font-size: 16px; width: 40px; text-align: left; direction: ltr; }
+
+        .total-score-box { background: #EEF2FF; border: 1px dashed var(--primary); padding: 16px; border-radius: 10px; text-align: center; margin-bottom: 20px; }
+        .total-score-box h3 { margin: 0; font-size: 16px; color: var(--text-main); }
+        .total-score-box .score { font-size: 32px; font-weight: 900; color: var(--primary); direction: ltr; margin: 8px 0; }
+        .total-score-box .grade { font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 20px; background: white; display: inline-block; }
+
+        @media (max-width: 900px) {
+            .sidebar { width: 220px; }
+            .main-content { margin-right: 220px; padding: 20px; }
+            .header { padding: 16px 20px; }
+        }
+        @media (max-width: 700px) {
+            body { display: block; }
+            .sidebar { position: relative; width: 100%; height: auto; border-left: 0; border-bottom: 1px solid var(--border-color); padding-top: 12px; }
+            .logo-container { padding-bottom: 12px; }
+            .nav-links { flex-direction: row; overflow-x: auto; padding: 0 8px 10px; }
+            .nav-links li { flex: 0 0 auto; }
+            .nav-item { padding: 10px 14px; border-right: 0; border-bottom: 3px solid transparent; }
+            .nav-item:hover, .nav-item.active { border-right: 0; border-bottom: 3px solid var(--primary); }
+            .main-content { margin-right: 0; padding: 16px; gap: 20px; }
+            .page-header { align-items: stretch; flex-direction: column; gap: 14px; }
+            .btn-primary { justify-content: center; }
+            .controls-section { flex-direction: column; align-items: stretch; }
+            .search-box { min-width: 0; }
+            .table-section { padding: 12px; }
+            .modal-content { padding: 20px; }
+            .rating-row { gap: 8px; }
+            .rating-slider { margin: 0 8px; }
+        }
+    </style>
+    <link rel="stylesheet" href="ui-enhancements.css">
+    <script src="ui-enhancements.js"></script>
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/vexa-icon-192.png">
+    <link rel="stylesheet" href="mobile-experience.css">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo-container"><a href="index.html" class="vexa-logo" dir="ltr">VEXA</a></div>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i> الرئيسية</a></li>
+            <li><a href="employees.html" class="nav-item"><i class="fa-solid fa-users"></i> الموظفين</a></li>
+            <li><a href="recruitment.html" class="nav-item"><i class="fa-solid fa-briefcase"></i> التوظيف (ATS)</a></li>
+            <li><a href="attendance.html" class="nav-item"><i class="fa-regular fa-clock"></i> الحضور والانصراف</a></li>
+            <li><a href="smart-attendance-settings.html" class="nav-item" id="navSmartAttendance"><i class="fa-solid fa-location-dot"></i> الحضور الذكي (GPS)</a></li>
+            <li><a href="employee-experience-admin.html" class="nav-item" id="navEssAdmin"><i class="fa-solid fa-id-card"></i> تجربة الموظف (ESS)</a></li>
+            <li><a href="compliance.html" class="nav-item" id="navCompliance"><i class="fa-solid fa-scale-balanced"></i> الامتثال القانوني</a></li>
+            <li><a href="intelligence.html" class="nav-item" id="navIntelligence"><i class="fa-solid fa-brain"></i> الذكاء والتحليلات</a></li>
+            <li><a href="workflows.html" class="nav-item" id="navWorkflows"><i class="fa-solid fa-diagram-project"></i> أتمتة العمليات</a></li>
+            <li><a href="health-score.html" class="nav-item" id="navHealthScore"><i class="fa-solid fa-heart-pulse"></i> مؤشر صحة HR</a></li>
+            <li><a href="vexa-ai.html" class="nav-item" id="navVexaAI"><i class="fa-solid fa-robot"></i> المساعد الذكي Vexa AI</a></li>
+            <li><a href="knowledge-base.html" class="nav-item" id="navKnowledgeBase"><i class="fa-solid fa-book-open"></i> قاعدة المعرفة (RAG)</a></li>
+            <li><a href="intelligence-center.html" class="nav-item" id="navIntelCenter"><i class="fa-solid fa-compass"></i> مركز الذكاء التنبؤي</a></li>
+            <li><a href="payroll.html" class="nav-item"><i class="fa-solid fa-money-bill-wave"></i> الرواتب</a></li>
+            <li><a href="leaves.html" class="nav-item"><i class="fa-solid fa-calendar-alt"></i> الإجازات</a></li>
+            <li><a href="evaluations.html" class="nav-item active"><i class="fa-solid fa-star"></i> تقييم الأداء</a></li>
+            <li><a href="assets.html" class="nav-item"><i class="fa-solid fa-laptop"></i> العهد والأصول</a></li>
+            <li style="margin-top: auto; border-top: 1px solid var(--border-color);">
+                <a href="#" id="adminLogoutBtn" class="nav-item" style="color: var(--danger);"><i class="fa-solid fa-right-from-bracket"></i> تسجيل الخروج</a>
+            </li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="header">
+            <div><i class="fa-solid fa-star" style="color: var(--primary); margin-left: 8px;"></i> نظام إدارة الأداء (KPIs)</div>
+        </div>
+
+        <div class="page-header">
+            <div class="page-title">
+                <h1>تقييم أداء الموظفين</h1>
+                <p>متابعة مستوى الموظفين شهرياً وتحديد نقاط القوة والضعف لتطوير الإنتاجية</p>
+            </div>
+            <!-- زر الإضافة يظهر فقط للأدمن والـ HR ومديري الأقسام -->
+            <button type="button" class="btn-primary" id="openEvalModalBtn">
+                <i class="fa-solid fa-plus"></i> تقييم موظف جديد
+            </button>
+        </div>
+
+        <div class="controls-section">
+            <div class="filter-group">
+                <div class="month-filter">
+                    <i class="fa-solid fa-calendar-days" style="color: var(--text-muted);"></i>
+                    <input type="month" id="filterMonth" aria-label="شهر التقييم">
+                </div>
+            </div>
+
+            <div class="search-box">
+                <i class="fa-solid fa-search"></i>
+                <input type="search" id="searchInput" autocomplete="off" placeholder="ابحث باسم الموظف أو التقييم..." aria-label="البحث في التقييمات">
+            </div>
+        </div>
+
+        <div class="table-section">
+            <table>
+                <thead>
+                    <tr>
+                        <th>الموظف</th>
+                        <th>القسم</th>
+                        <th>شهر التقييم</th>
+                        <th style="text-align: center;">النسبة المئوية</th>
+                        <th>الدرجة العامّة</th>
+                        <th>المُقيِّم (بواسطة)</th>
+                        <th style="text-align: center;">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="evalTableBody" aria-live="polite">
+                    <tr><td colspan="7" class="empty-cell">جاري تحميل البيانات...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- نافذة إضافة تقييم -->
+    <div id="evalModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>إضافة تقييم شهري</h2>
+                <button type="button" class="close-btn" id="closeModalBtn" aria-label="إغلاق">&times;</button>
+            </div>
+            <form id="evalForm">
+                <div class="form-group">
+                    <label for="evalEmp">الموظف المراد تقييمه</label>
+                    <select id="evalEmp" required>
+                        <option value="">-- اختر الموظف --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="evalMonth">شهر التقييم</label>
+                    <input type="month" id="evalMonth" required aria-label="شهر التقييم">
+                </div>
+
+                <h4 style="margin-bottom: 12px; color: var(--text-main);">معايير الأداء (من 10)</h4>
+
+                <!-- أشرطة التقييم -->
+                <div class="rating-row">
+                    <span class="rating-label">1. الإنتاجية وإنجاز المهام</span>
+                    <div class="rating-slider"><input type="range" id="scoreProd" min="0" max="10" step="1" value="5"></div>
+                    <span class="rating-value" id="valProd">5/10</span>
+                </div>
+                <div class="rating-row">
+                    <span class="rating-label">2. الالتزام بمواعيد العمل</span>
+                    <div class="rating-slider"><input type="range" id="scoreTime" min="0" max="10" step="1" value="5"></div>
+                    <span class="rating-value" id="valTime">5/10</span>
+                </div>
+                <div class="rating-row">
+                    <span class="rating-label">3. جودة ودقة العمل</span>
+                    <div class="rating-slider"><input type="range" id="scoreQual" min="0" max="10" step="1" value="5"></div>
+                    <span class="rating-value" id="valQual">5/10</span>
+                </div>
+                <div class="rating-row">
+                    <span class="rating-label">4. السلوك والتعاون مع الفريق</span>
+                    <div class="rating-slider"><input type="range" id="scoreBehav" min="0" max="10" step="1" value="5"></div>
+                    <span class="rating-value" id="valBehav">5/10</span>
+                </div>
+
+                <!-- النتيجة النهائية التلقائية -->
+                <div class="total-score-box">
+                    <h3>التقييم العام</h3>
+                    <div class="score" id="totalScorePercent">50%</div>
+                    <div class="grade" id="totalGrade" style="color: #D97706; border: 1px solid #FEF3C7;">متوسط</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="evalNotes">ملاحظات إضافية (اختياري)</label>
+                    <textarea id="evalNotes" rows="3" placeholder="اكتب أي ملاحظات للموظف للعمل عليها..."></textarea>
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 14px; font-size: 16px;">
+                    حفظ التقييم واعتماده <i class="fa-solid fa-check" style="margin-right: 8px;"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة عرض التقييم فقط -->
+    <div id="viewModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>تفاصيل التقييم: <span id="vEmpName" style="color:var(--primary);"></span></h2>
+                <button type="button" class="close-btn" id="closeViewBtn" aria-label="إغلاق">&times;</button>
+            </div>
+            <div id="viewContent">
+                <!-- Data will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="evaluations.js"></script>
+    <script src="mobile-experience.js" defer></script>
+</body>
+</html>

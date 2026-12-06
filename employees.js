@@ -5,7 +5,7 @@ import {
 
 const ALLOWED_ROLES = ["admin", "hr", "manager"];
 const NO_ACCESS_REDIRECT = "index.html";
-const MIN_PASSWORD_LEN = 6;
+const MIN_PASSWORD_LEN = 8;
 
 const ROLE_META = {
     admin:    { label: 'مسؤول نظام', badge: 'badge-admin' },
@@ -198,7 +198,8 @@ async function fetchEmployees() {
             ? "id, name, department, job_title, email, role, created_at"
             : "id, name, department, job_title, email, role, salary, created_at";
 
-        let q = supabase.from("employees").select(columns).order("created_at", { ascending: false });
+        const table = isManager() ? "employees_directory" : "employees";
+        let q = supabase.from(table).select(columns).order("created_at", { ascending: false });
         if (isManager()) q = q.eq("department", currentUserDept);
 
         const { data, error } = await q;
@@ -364,7 +365,7 @@ if (employeeForm) {
                 submitBtn.textContent = "جاري إنشاء الحساب...";
                 let uid;
                 try {
-                    uid = await createAuthUser(email, password);
+                    uid = await createAuthUser(email, password, role);
                 } catch (authErr) {
                     console.error(authErr);
                     Toast.fire({ icon: 'error', title: authErrorMessage(authErr) });

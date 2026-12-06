@@ -1,4 +1,5 @@
 import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect } from './supabase-init.js';
+import { loadCompanyPolicy, getCompanyWorkingDates, getCompanyLeaveDates, isCompanyWorkingDay, DEFAULT_COMPANY_POLICY } from './company-policy-engine.js';
 
 function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -17,6 +18,19 @@ let globalAttendance = [];
 let globalLeaves = [];
 let globalHolidays = {};
 let currentSelectedMonth = "";
+let companyPolicyData = { policy: DEFAULT_COMPANY_POLICY, holidays: [] };
+
+async function fetchAllRows(buildQuery, pageSize = 1000) {
+    const rows = [];
+    for (let from = 0; ; from += pageSize) {
+        const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+        if (error) throw error;
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) break;
+    }
+    return rows;
+}
 
 (async () => {
     try {
@@ -83,50 +97,67 @@ async function generateReport(monthStr) {
         const daysToCount = isCurrentMonth ? dateNow.getDate() : new Date(year, month, 0).getDate();
 
         const rangeStart = `${monthStr}-01`;
-        const rangeEnd = `${monthStr}-31`;
+        const rangeEnd = `${monthStr}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
 
-        let empQuery = supabase.from("employees").select("id, name, department, role");
-        if (currentUserRole === "manager") {
-            empQuery = empQuery.eq("department", currentUserDept);
-        }
-
-        const [empRes, attRes, leaveRes, holRes] = await Promise.all([
-            empQuery,
-            supabase.from("attendance").select("emp_id, date, time").gte("date", rangeStart).lte("date", rangeEnd),
-            supabase.from("leaves").select("emp_id, start_date, end_date").eq("status", "مقبول نهائياً"),
-            supabase.from("holidays").select("date, name")
+        const [employees, attendanceRows, leaveRows, holidayRows, policyResult] = await Promise.all([
+            fetchAllRows(() => {
+                let q = supabase.from("employees_directory").select("id, name, department, role").order("id");
+                if (currentUserRole === "manager") q = q.eq("department", currentUserDept);
+                return q;
+            }),
+            fetchAllRows(() => supabase.from("attendance").select("emp_id, date, time").gte("date", rangeStart).lte("date", rangeEnd).order("date").order("emp_id").order("id")),
+            fetchAllRows(() => supabase.from("leaves").select("emp_id, start_date, end_date").eq("status", "مقبول نهائياً").lte("start_date", rangeEnd).gte("end_date", rangeStart)),
+            fetchAllRows(() => supabase.from("holidays").select("date, name").gte("date", rangeStart).lte("date", rangeEnd)),
+            loadCompanyPolicy()
         ]);
-
-        if (empRes.error) throw empRes.error;
-        if (attRes.error) throw attRes.error;
-        if (leaveRes.error) throw leaveRes.error;
-        if (holRes.error) throw holRes.error;
+        companyPolicyData = policyResult;
 
         const emps = [];
-        (empRes.data || []).forEach(emp => {
+        (employees || []).forEach(emp => {
             if (emp.role === 'admin') return;
             if (currentUserRole === "manager" && emp.department !== currentUserDept) return;
             emps.push({ id: emp.id, name: emp.name || "بدون اسم", dept: emp.department || "غير محدد", presentDays: 0, absentDays: 0 });
         });
 
         const empIndexById = new Map(emps.map((e, i) => [e.id, i]));
-        globalAttendance = (attRes.data || []).map(row => {
+        const attendanceKeys = new Set();
+        globalAttendance = (attendanceRows || []).map(row => {
+            const key = `${row.emp_id}|${row.date}`;
             const idx = empIndexById.get(row.emp_id);
-            if (idx !== undefined) emps[idx].presentDays++;
+            if (idx !== undefined && !attendanceKeys.has(key)) { emps[idx].presentDays++; attendanceKeys.add(key); }
             return { empId: row.emp_id, date: row.date, time: row.time };
         });
 
-        globalLeaves = (leaveRes.data || []).map(l => ({
+        globalLeaves = (leaveRows || []).map(l => ({
             empId: l.emp_id,
             start: l.start_date,
             end: l.end_date
         }));
 
         globalHolidays = {};
-        (holRes.data || []).forEach(h => { globalHolidays[h.date] = h.name; });
+        (holidayRows || []).forEach(h => { globalHolidays[h.date] = h.name; });
 
         reportData = emps.map(emp => {
-            emp.absentDays = Math.max(0, daysToCount - emp.presentDays);
+            const present = new Set(globalAttendance.filter(a => a.empId === emp.id).map(a => a.date));
+            const approvedLeave = new Set();
+            globalLeaves.filter(l => l.empId === emp.id && l.start && l.end).forEach(l => {
+                const start = new Date(`${l.start}T00:00:00Z`);
+                const end = new Date(`${l.end}T00:00:00Z`);
+                for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+                    const date = d.toISOString().slice(0, 10);
+                    const companyLeaveDates = getCompanyLeaveDates(date, date, companyPolicyData.policy, companyPolicyData.allHolidays || companyPolicyData.holidays);
+                    if (companyLeaveDates.includes(date)) approvedLeave.add(date);
+                }
+            });
+            let absent = 0;
+            for (let day = 1; day <= daysToCount; day++) {
+                const date = `${monthStr}-${String(day).padStart(2, '0')}`;
+                const companyHolidays = [...(companyPolicyData.allHolidays || companyPolicyData.holidays), ...Object.keys(globalHolidays).map(day => ({ holiday_date: day, is_paid: true }))];
+                const working = getCompanyWorkingDates(date, date, companyPolicyData.policy, companyHolidays).includes(date);
+                if (!working || present.has(date) || approvedLeave.has(date)) continue;
+                absent++;
+            }
+            emp.absentDays = absent;
             return emp;
         });
 
@@ -191,8 +222,8 @@ function openDetails(empId, empName) {
             statusHtml = `<span class="status-badge s-present"><i class="fa-solid fa-check"></i> حضور</span>`;
             notesHtml = `<strong style="color:var(--success);" dir="ltr">${esc(attendanceRecord.time)}</strong>`;
         } else {
-            const isWeekend = (dayNameAr === "الجمعة" || dayNameAr === "السبت");
-            const holidayName = globalHolidays[loopDateStr];
+            const isWeekend = !isCompanyWorkingDay(loopDateStr, companyPolicyData.policy || DEFAULT_COMPANY_POLICY);
+            const holidayName = globalHolidays[loopDateStr] || (companyPolicyData.allHolidays || []).find(h => h.holiday_date === loopDateStr)?.name;
 
             const onLeave = globalLeaves.find(l => {
                 return l.empId === empId && l.start && l.end && l.start <= loopDateStr && loopDateStr <= l.end;

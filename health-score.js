@@ -1,7 +1,7 @@
 // ============================================================================
 // Vexa HR Health Score — UI Controller & Real-Data Supabase Integration
 // ============================================================================
-import { supabase, requireAuth } from "./supabase-init.js";
+import { supabase, requireAuth, isActiveEmployeeProfile, signOutAndRedirect } from "./supabase-init.js";
 import {
     DEFAULT_WEIGHTS,
     DEFAULT_ENABLED,
@@ -50,8 +50,13 @@ async function init() {
     if (!auth) return;
     state.user = auth.user;
 
-    const { data: me } = await supabase.from("employees").select("role, department").eq("id", state.user.id).maybeSingle();
-    state.role = me?.role || "employee";
+    const { data: me } = await supabase.from("employees").select("id, role, department, status").eq("id", state.user.id).maybeSingle();
+    if (!isActiveEmployeeProfile(me)) {
+        await Swal.fire("حساب غير نشط", "حسابك غير مفعل أو غير مسجل كموظف نشط.", "error");
+        await signOutAndRedirect("login.html");
+        return;
+    }
+    state.role = me.role || "employee";
 
     if (state.role === "employee") {
         await Swal.fire("غير مصرح", "لوحة مؤشر صحة الموارد البشرية متاحة للإدارة وHR ومديري الأقسام فقط.", "warning");
@@ -208,7 +213,7 @@ function renderDepartments() {
             <td><strong style="color:${d.color};">${d.score !== null ? `${d.score}/100` : "—"}</strong></td>
             <td><span class="badge" style="background:${d.color}22; color:${d.color};">${esc(d.classificationAr)}</span></td>
             <td>${d.pendingLeaves ?? 0}</td>
-            <td><button class="btn btn-outline btn-sm" onclick="window.hsInspectDept(${i})"><i class="fa-solid fa-eye"></i> عرض</button></td>
+            <td><button type="button" class="btn btn-outline btn-sm" data-hs-action="inspect-dept" data-idx="${i}"><i class="fa-solid fa-eye"></i> عرض</button></td>
         </tr>
     `).join("") : `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">لا توجد أقسام مسجلة.</td></tr>`;
 }
@@ -230,11 +235,11 @@ function renderInsightsAndRisks() {
         ? state.recommendations.map((rec, idx) => `
             <div style="padding:14px; border:1px solid var(--border-color); border-radius:10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div>
-                    <strong>${esc(rec.problem)}</strong> <span class="badge badge-med">${rec.priority}</span>
+                    <strong>${esc(rec.problem)}</strong> <span class="badge badge-med">${esc(rec.priority)}</span>
                     <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">السبب: ${esc(rec.cause)} | الإجراء: ${esc(rec.action)}</div>
                     <div style="font-size:11px; color:var(--primary); margin-top:2px;">الأثر المتوقع: ${esc(rec.expectedImpact)} — القسم: ${esc(rec.department)}</div>
                 </div>
-                <button class="btn btn-primary btn-sm" onclick="window.hsCreateTaskFromRec(${idx})"><i class="fa-solid fa-plus"></i> إنشاء مهمة (Task)</button>
+                <button type="button" class="btn btn-primary btn-sm" data-hs-action="create-task" data-idx="${idx}"><i class="fa-solid fa-plus"></i> إنشاء مهمة (Task)</button>
             </div>`).join("")
         : `<div style="font-size:13px; color:var(--text-muted);">لا توجد توصيات عاجلة حالياً.</div>`;
 }
@@ -247,7 +252,7 @@ function renderPlans() {
             <td>${p.baseline_score ?? "—"} ← <strong>${p.target_score}</strong> ← ${p.post_score ?? "—"}</td>
             <td>${p.progress_percent}%</td>
             <td>${esc(p.deadline || "—")}</td>
-            <td><button class="btn btn-outline btn-sm" onclick="window.hsUpdatePlan('${p.id}', ${p.progress_percent})">تحديث</button></td>
+            <td><button type="button" class="btn btn-outline btn-sm" data-hs-action="update-plan" data-id="${esc(p.id)}" data-prog="${Number(p.progress_percent) || 0}">تحديث</button></td>
         </tr>
     `).join("") : `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">لا توجد خطط تحسين مسجلة بعد.</td></tr>`;
 }
@@ -407,6 +412,15 @@ function bindEvents() {
         await supabase.auth.signOut();
         window.location.href = "login.html";
     });
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-hs-action]");
+        if (!btn) return;
+        const action = btn.dataset.hsAction;
+        if (action === "inspect-dept") window.hsInspectDept(Number(btn.dataset.idx));
+        else if (action === "create-task") window.hsCreateTaskFromRec(Number(btn.dataset.idx));
+        else if (action === "update-plan") window.hsUpdatePlan(btn.dataset.id, Number(btn.dataset.prog) || 0);
+    });
 }
 
 window.hsInspectDept = (idx) => {
@@ -414,12 +428,12 @@ window.hsInspectDept = (idx) => {
     if (!d) return;
     const sub = d.subScores || {};
     Swal.fire({
-        title: `تفاصيل صحة قسم: ${d.department}`,
+        title: `تفاصيل صحة قسم: ${esc(d.department)}`,
         html: `<div style="text-align:right; font-size:13px;">
-            <p><strong>الموظفون النشطون:</strong> ${d.activeEmployees}</p>
-            <p><strong>النتيجة:</strong> ${d.score !== null ? `${d.score}/100 (${d.classificationAr})` : d.classificationAr}</p>
-            <p><strong>الحضور:</strong> ${sub.attendance ?? "—"} | <strong>الاستقرار:</strong> ${sub.retention ?? "—"}</p>
-            <p><strong>اكتمال الملفات:</strong> ${sub.profiles ?? "—"} | <strong>تغطية الأداء:</strong> ${sub.performance ?? "—"}</p>
+            <p><strong>الموظفون النشطون:</strong> ${Number(d.activeEmployees) || 0}</p>
+            <p><strong>النتيجة:</strong> ${d.score !== null ? `${Number(d.score)}/100 (${esc(d.classificationAr)})` : esc(d.classificationAr)}</p>
+            <p><strong>الحضور:</strong> ${esc(sub.attendance ?? "—")} | <strong>الاستقرار:</strong> ${esc(sub.retention ?? "—")}</p>
+            <p><strong>اكتمال الملفات:</strong> ${esc(sub.profiles ?? "—")} | <strong>تغطية الأداء:</strong> ${esc(sub.performance ?? "—")}</p>
         </div>`
     });
 };
@@ -439,13 +453,14 @@ window.hsCreateTaskFromRec = async (idx) => {
         idempotency_key: `hs_rec:${state.companyId}:${rec.id}:${today}`
     }, { onConflict: "company_id,idempotency_key", ignoreDuplicates: true });
     if (error) return Swal.fire("خطأ", error.message, "error");
-    Swal.fire("تم إنشاء المهمة", `تمت إضافة "${rec.taskTitle}" إلى مهام Vexa Workflow Automation.`, "success");
+    Swal.fire("تم إنشاء المهمة", `تمت إضافة "${esc(rec.taskTitle)}" إلى مهام Vexa Workflow Automation.`, "success");
 };
 
 window.hsUpdatePlan = async (planId, curProg) => {
+    const safeProg = Math.min(100, Math.max(0, Number(curProg) || 0));
     const { value: formValues } = await Swal.fire({
         title: "تحديث خطة التحسين",
-        html: `<input id="swProg" type="number" min="0" max="100" value="${curProg}" class="swal2-input" placeholder="نسبة الإنجاز %">
+        html: `<input id="swProg" type="number" min="0" max="100" value="${safeProg}" class="swal2-input" placeholder="نسبة الإنجاز %">
                <input id="swPost" type="number" min="0" max="100" class="swal2-input" placeholder="النتيجة بعد التنفيذ (اختياري)">`,
         showCancelButton: true,
         preConfirm: () => ({

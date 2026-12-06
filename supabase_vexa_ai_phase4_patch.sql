@@ -299,9 +299,9 @@ BEGIN
         VALUES (
             v_uid, COALESCE(v_me.name, 'موظف'), 'attendance_correction',
             'طلب تصحيح حضور بتاريخ ' || COALESCE(v_params->>'date', TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD')),
-            COALESCE(v_params->>'reason', ''), 'pending'
+            COALESCE(v_params->>'reason', ''), 'Pending'
         ) RETURNING id INTO v_new_id;
-        v_result := jsonb_build_object('request_id', v_new_id, 'status', 'pending');
+        v_result := jsonb_build_object('request_id', v_new_id, 'status', 'Pending');
 
     ELSIF v_req.action_type = 'update_employee_safe_field' THEN
         IF v_role NOT IN ('admin', 'hr', 'manager') THEN RAISE EXCEPTION 'Forbidden'; END IF;

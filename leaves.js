@@ -1,6 +1,7 @@
 import {
     supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, isPermissionError
 } from './supabase-init.js';
+import { loadCompanyPolicy, getCompanyLeaveDates } from './company-policy-engine.js';
 
 const ALLOWED_ROLES = ["admin", "hr", "manager", "employee"];
 const NO_ACCESS_REDIRECT = "index.html";
@@ -82,7 +83,7 @@ const isHRAdmin = () => currentUserRole === "hr" || currentUserRole === "admin";
                 return;
             }
             const { data: deptEmps, error } = await supabase
-                .from("employees")
+                .from("employees_directory")
                 .select("id")
                 .eq("department", currentUserDept);
             if (error) throw error;
@@ -137,7 +138,7 @@ async function fetchEmployeesForSelect() {
     }
 
     try {
-        let q = supabase.from("employees").select("id, name");
+        let q = supabase.from("employees_directory").select("id, name");
         if (isManager()) q = q.eq("department", currentUserDept);
 
         const { data, error } = await q;
@@ -218,7 +219,12 @@ if (leaveForm) {
             return;
         }
 
-        const durationDays = Math.round((endObj - startObj) / 86400000) + 1;
+        const policyResult = await loadCompanyPolicy();
+        const durationDays = getCompanyLeaveDates(startDate, endDate, policyResult.policy, policyResult.allHolidays).length;
+        if (durationDays < 1) {
+            Toast.fire({ icon: 'warning', title: 'الفترة المحددة لا تحتوي على أيام تُحتسب كإجازة وفق سياسة الشركة.' });
+            return;
+        }
         const parsedAnnual = parseInt(leaveForm.dataset.remAnnual, 10);
         const parsedCasual = parseInt(leaveForm.dataset.remCasual, 10);
         const remAnnual = Number.isNaN(parsedAnnual) ? DEFAULT_ANNUAL_LEAVES : parsedAnnual;
@@ -357,12 +363,13 @@ function statusBadgeHtml(status) {
 
 function actionsHtml(leave) {
     const id = esc(leave.id);
+    const isOwnLeave = String(leave.empId || "") === String(currentUserId || "");
     let html = `<button type="button" class="btn-icon btn-view" data-action="view" data-id="${id}" title="عرض تفاصيل الطلب"><i class="fa-solid fa-eye"></i></button>`;
 
-    if (isManager() && leave.status === STATUS.pendingManager) {
+    if (isManager() && !isOwnLeave && leave.status === STATUS.pendingManager) {
         html += `<button type="button" class="btn-icon btn-approve" data-action="toHR" data-id="${id}" title="موافقة مبدئية وتحويل للـ HR"><i class="fa-solid fa-check"></i></button>`;
         html += `<button type="button" class="btn-icon btn-reject" data-action="reject" data-id="${id}" title="رفض الطلب"><i class="fa-solid fa-xmark"></i></button>`;
-    } else if (isHRAdmin() && (leave.status === STATUS.pendingHR || leave.status === STATUS.pendingManager)) {
+    } else if (isHRAdmin() && (currentUserRole === "admin" || !isOwnLeave) && (leave.status === STATUS.pendingHR || leave.status === STATUS.pendingManager)) {
         html += `<button type="button" class="btn-icon btn-approve" data-action="approve" data-id="${id}" title="اعتماد نهائي (تخصم من الرصيد)"><i class="fa-solid fa-check-double"></i></button>`;
         html += `<button type="button" class="btn-icon btn-reject" data-action="reject" data-id="${id}" title="رفض الطلب"><i class="fa-solid fa-xmark"></i></button>`;
     }

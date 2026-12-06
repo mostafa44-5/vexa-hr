@@ -1,4 +1,4 @@
-import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect } from './supabase-init.js';
+import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, validateSafeUrl, parseStorageReference } from './supabase-init.js';
 
 const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true });
 const loadingHint = document.getElementById("loadingHint");
@@ -45,17 +45,6 @@ function escapeHtml(value) {
         .replace(/'/g, "&#039;");
 }
 
-function safeHttpUrl(url) {
-    if (!url) return null;
-    try {
-        const parsed = new URL(url, window.location.href);
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-            return parsed.href;
-        }
-    } catch (e) {}
-    return null;
-}
-
 function toMillis(ts) {
     if (!ts) return 0;
     if (ts instanceof Date) return ts.getTime();
@@ -96,11 +85,12 @@ function buildCardHTML(app) {
     const email = escapeHtml(app.email) || "—";
     const phone = escapeHtml(app.phone) || "—";
     const role = escapeHtml(app.appliedRole) || "غير محدد";
-    const cvUrl = safeHttpUrl(app.cvUrl);
+    const isPrivCv = Boolean(parseStorageReference(app.cvUrl));
+    const cvRef = isPrivCv ? app.cvUrl : validateSafeUrl(app.cvUrl);
 
     const hireBtnStyle = app.status === "مقبول" ? "display: block;" : "display: none;";
-    const cvButton = cvUrl
-        ? `<a href="${cvUrl}" target="_blank" rel="noopener noreferrer" class="btn-cv"><i class="fa-solid fa-file-pdf"></i> عرض السيرة</a>`
+    const cvButton = cvRef
+        ? `<a href="#" data-vexa-storage-ref="${escapeHtml(cvRef)}" class="btn-cv"><i class="fa-solid fa-file-pdf"></i> عرض السيرة</a>`
         : `<span class="btn-cv disabled"><i class="fa-solid fa-file-pdf"></i> لا توجد سيرة</span>`;
 
     return `

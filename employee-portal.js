@@ -1,5 +1,7 @@
+import { loadCompanyPolicy, isCompanyWorkingDay, DEFAULT_COMPANY_POLICY } from './company-policy-engine.js';
 import {
-    supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, uploadFileAndGetUrl
+    supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, uploadFileAndGetUrl,
+    validateSafeUrl, parseStorageReference, getSignedStorageUrl
 } from './supabase-init.js';
 
 const $ = (id) => document.getElementById(id);
@@ -268,10 +270,22 @@ function renderHeaderAndProfile() {
     $("empWorkStatus").textContent = currentProfile.work_status || currentProfile.status || "نشط";
 
     const avatarEl = $("empAvatar");
-    if (currentProfile.avatar_url && /^https?:\/\//i.test(currentProfile.avatar_url)) {
-        avatarEl.innerHTML = `<img src="${esc(currentProfile.avatar_url)}" alt="${esc(name)}">`;
-    } else {
-        avatarEl.textContent = name.charAt(0);
+    avatarEl.textContent = name.charAt(0);
+    if (currentProfile.avatar_url) {
+        const mountAvatar = (url) => {
+            const safeImgUrl = validateSafeUrl(url);
+            if (!safeImgUrl) return;
+            const img = document.createElement("img");
+            img.src = safeImgUrl;
+            img.alt = name;
+            avatarEl.textContent = "";
+            avatarEl.appendChild(img);
+        };
+        if (parseStorageReference(currentProfile.avatar_url)) {
+            getSignedStorageUrl(currentProfile.avatar_url, null, 300).then(mountAvatar).catch(() => {});
+        } else {
+            mountAvatar(currentProfile.avatar_url);
+        }
     }
 
     // Profile tab fields
@@ -497,10 +511,11 @@ async function loadMyAttendanceMonth(monthStr) {
         const isCur = now.getFullYear() === year && (now.getMonth() + 1) === month;
         const maxDay = isCur ? now.getDate() : new Date(year, month, 0).getDate();
 
-        const [attRes, holRes, leaveRes] = await Promise.all([
+        const [attRes, holRes, leaveRes, policyResult] = await Promise.all([
             supabase.from("attendance").select("date, time, check_out_time, validation_status").eq("emp_id", currentUserId).gte("date", `${monthStr}-01`).lte("date", `${monthStr}-31`),
             supabase.from("holidays").select("date, name"),
-            supabase.from("leaves").select("start_date, end_date, status").eq("emp_id", currentUserId).eq("status", "مقبول نهائياً")
+            supabase.from("leaves").select("start_date, end_date, status").eq("emp_id", currentUserId).eq("status", "مقبول نهائياً"),
+            loadCompanyPolicy()
         ]);
 
         const attByDate = new Map((attRes.data || []).map(a => [a.date, a]));
@@ -508,7 +523,7 @@ async function loadMyAttendanceMonth(monthStr) {
         const approvedLeaves = leaveRes.data || [];
 
         const startMinThreshold = parseTimeToMinutes(essSettings.work_start_time || "09:00") ?? 540;
-        const stdHours = Number(essSettings.standard_work_hours) || 8;
+        const stdHours = Number(essSettings.standard_work_hours) || Number(policyResult.policy?.standard_work_hours) || 8;
 
         let present = 0, absent = 0, late = 0, totalMins = 0, overtimeMins = 0, offDays = 0;
         const rows = [];
@@ -516,9 +531,8 @@ async function loadMyAttendanceMonth(monthStr) {
         for (let d = maxDay; d >= 1; d--) {
             const ds = `${monthStr}-${String(d).padStart(2, "0")}`;
             const rec = attByDate.get(ds);
-            const dayOfWeek = new Date(year, month - 1, d).getDay();
-            const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
-            const hol = holByDate.get(ds);
+            const isWeekend = !isCompanyWorkingDay(ds, policyResult.policy || DEFAULT_COMPANY_POLICY);
+            const hol = holByDate.get(ds) || (policyResult.allHolidays || policyResult.holidays || []).find(h => h.holiday_date === ds)?.name;
             const onLeave = approvedLeaves.some(l => l.start_date <= ds && ds <= l.end_date);
 
             let statusHtml = "", hoursText = "--";
@@ -638,7 +652,8 @@ function renderLeavesTable() {
     }
     tb.innerHTML = list.map(l => {
         const cls = l.status === "مقبول نهائياً" ? "badge-approved" : (l.status === "مرفوض" ? "badge-rejected" : "badge-pending");
-        const att = l.attachment_url ? ` <a href="${esc(l.attachment_url)}" target="_blank" rel="noopener" title="المرفق"><i class="fa-solid fa-paperclip"></i></a>` : "";
+        const validAtt = l.attachment_url && (parseStorageReference(l.attachment_url) || validateSafeUrl(l.attachment_url));
+        const att = validAtt ? ` <a href="#" data-vexa-storage-ref="${esc(l.attachment_url)}" rel="noopener noreferrer" title="المرفق"><i class="fa-solid fa-paperclip"></i></a>` : "";
         return `<tr>
             <td><strong>${esc(l.type)}</strong>${att}<div style="font-size:12px; color:var(--text-muted);">${esc(l.reason)}</div></td>
             <td dir="ltr" style="font-size:12px; font-weight:700;">${esc(l.start_date)} → ${esc(l.end_date)} (${esc(l.duration)}d)</td>
@@ -844,7 +859,8 @@ if ($("myRequestsTableBody")) {
                 ${t.note ? `<div style="margin-top:4px;">${esc(t.note)}</div>` : ""}
             </div>`
         ).join("");
-        const attHtml = r.attachment_url ? `<div style="margin:8px 0;"><a href="${esc(r.attachment_url)}" target="_blank" rel="noopener" style="color:var(--primary); font-weight:700;"><i class="fa-solid fa-paperclip"></i> عرض المرفق</a></div>` : "";
+        const validReqAtt = r.attachment_url && (parseStorageReference(r.attachment_url) || validateSafeUrl(r.attachment_url));
+        const attHtml = validReqAtt ? `<div style="margin:8px 0;"><a href="#" data-vexa-storage-ref="${esc(r.attachment_url)}" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;"><i class="fa-solid fa-paperclip"></i> عرض المرفق</a></div>` : "";
         Swal.fire({
             title: `${r.request_number} — ${r.title}`,
             html: `<div style="text-align:right; font-size:14px;">

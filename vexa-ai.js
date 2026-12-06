@@ -2,7 +2,7 @@
 // Vexa AI — Frontend Controller (Conversations, RAG, Reports, Actions, Settings)
 // Zero API keys in Frontend; all data reads & actions pass through DB RPCs.
 // ============================================================================
-import { supabase, requireAuth } from "./supabase-init.js";
+import { supabase, requireAuth, isActiveEmployeeProfile, signOutAndRedirect } from "./supabase-init.js";
 import {
     ROLE_SUGGESTED_QUESTIONS,
     generateAiInsights,
@@ -32,6 +32,7 @@ const state = {
     messages: [],
     knowledgeDocs: [],
     usageLogs: [],
+    usageSummary: null,
     actionHistory: [],
     actionSettings: { actions_enabled: true, confirmation_ttl_minutes: 10 }
 };
@@ -44,8 +45,14 @@ async function init() {
     if (!auth) return;
     state.user = auth.user;
 
-    const { data: me } = await supabase.from("employees").select("role, name, department").eq("id", state.user.id).maybeSingle();
-    state.role = me?.role || "employee";
+    const { data: me } = await supabase.from("employees").select("id, role, name, department, status, company_id").eq("id", state.user.id).maybeSingle();
+    if (!isActiveEmployeeProfile(me)) {
+        await Swal.fire("حساب غير نشط", "حسابك غير مفعل أو غير مسجل كموظف نشط.", "error");
+        await signOutAndRedirect("login.html");
+        return;
+    }
+    state.role = me.role || "employee";
+    state.companyId = (me.company_id || "").trim() || "default-company";
 
     // Role-based UI scoping (DB RLS enforces the same rules on backend)
     if (state.role === "employee") {
@@ -74,9 +81,11 @@ async function init() {
 
 async function loadCompanies() {
     const { data } = await supabase.from("compliance_companies").select("id, name").order("name");
-    const list = data?.length ? data : [{ id: "default-company", name: "الشركة الافتراضية" }];
+    const list = data?.length ? data : [{ id: state.companyId || "default-company", name: "الشركة الافتراضية" }];
     $("companySelect").innerHTML = list.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
-    state.companyId = list[0].id;
+    const preferred = list.find(c => c.id === state.companyId);
+    state.companyId = preferred ? preferred.id : list[0].id;
+    $("companySelect").value = state.companyId;
 }
 
 
@@ -87,7 +96,9 @@ async function buildDirectFallbackContext() {
     const prevPeriod = prevDate.toISOString().slice(0, 7);
 
     const [empRes, attRes, lvRes] = await Promise.all([
-        supabase.from("employees").select("id, name, department, job_title, status, role, salary, base_salary").neq("role", "admin"),
+        (state.role === "admin" || state.role === "hr"
+            ? supabase.from("employees").select("id, name, department, job_title, status, role, salary, base_salary").neq("role", "admin")
+            : supabase.from("employees_directory").select("id, name, department, job_title, status, role").neq("role", "admin")),
         supabase.from("attendance").select("emp_id, emp_name, date, time").like("date", `${month}%`),
         supabase.from("leaves").select("emp_id, emp_name, type, start_date, duration, status")
     ]);
@@ -150,12 +161,13 @@ async function buildDirectFallbackContext() {
 
 async function loadAll() {
     const cid = state.companyId;
-    const [ctxRes, setRes, convRes, kbRes, usageRes] = await Promise.all([
+    const [ctxRes, setRes, convRes, kbRes, usageRes, summaryRes] = await Promise.all([
         supabase.rpc("ai_query_hr_context", { p_company_id: cid, p_month: state.month }),
         supabase.from("ai_settings").select("*").eq("company_id", cid).maybeSingle(),
         supabase.from("ai_conversations").select("*").eq("company_id", cid).order("updated_at", { ascending: false }).limit(40),
         supabase.from("ai_knowledge_docs").select("*").eq("company_id", cid).order("updated_at", { ascending: false }),
-        supabase.from("ai_usage_logs").select("*").eq("company_id", cid).order("created_at", { ascending: false }).limit(50)
+        supabase.from("ai_usage_logs").select("*").eq("company_id", cid).order("created_at", { ascending: false }).limit(50),
+        supabase.rpc("ai_get_usage_summary", { p_month: state.month })
     ]);
 
     state.liveContext = ctxRes.data || (await buildDirectFallbackContext());
@@ -163,6 +175,7 @@ async function loadAll() {
     state.conversations = convRes.data || [];
     state.knowledgeDocs = kbRes.data || [];
     state.usageLogs = usageRes.data || [];
+    state.usageSummary = (!summaryRes?.error && summaryRes?.data) ? summaryRes.data : null;
 
     renderConversations();
     renderKnowledgeBase();
@@ -179,16 +192,16 @@ async function loadAll() {
 
 function renderSuggestedQuestions() {
     const list = ROLE_SUGGESTED_QUESTIONS[state.role] || ROLE_SUGGESTED_QUESTIONS.employee;
-    $("suggestedBar").innerHTML = list.map(q => `<button class="chip-btn" onclick="window.aiAskQuick('${esc(q)}')">${esc(q)}</button>`).join("");
+    $("suggestedBar").innerHTML = list.map(q => `<button type="button" class="chip-btn" data-ai-action="ask-quick" data-question="${esc(q)}">${esc(q)}</button>`).join("");
 }
 
 function renderConversations() {
     const q = ($("convSearch").value || "").trim().toLowerCase();
     const list = state.conversations.filter(c => !q || (c.title || "").toLowerCase().includes(q));
     $("convList").innerHTML = list.length ? list.map(c => `
-        <div class="conv-item ${c.id === state.activeConvId ? "active" : ""}" onclick="window.aiSelectConv('${c.id}')">
+        <div class="conv-item ${c.id === state.activeConvId ? "active" : ""}" data-ai-action="select-conv" data-id="${esc(c.id)}">
             <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(c.title)}</span>
-            <button class="btn btn-outline btn-sm" style="padding:2px 6px;" onclick="event.stopPropagation(); window.aiDeleteConv('${c.id}')"><i class="fa-solid fa-trash"></i></button>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;" data-ai-action="delete-conv" data-id="${esc(c.id)}"><i class="fa-solid fa-trash"></i></button>
         </div>
     `).join("") : `<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:12px;">لا توجد محادثات محفوظة بعد.</div>`;
 }
@@ -225,12 +238,12 @@ function renderMessages(msgs) {
         }).join("");
 
         const confirmHtml = m.pending_action && !m.pending_action.executed ? `
-            <div class="confirm-card" id="confirm-${m.id || idx}">
+            <div class="confirm-card" id="confirm-${esc(m.id || idx)}">
                 <div><strong><i class="fa-solid fa-shield-check"></i> تأكيد التنفيذ:</strong> ${esc(m.pending_action.summary)}</div>
                 <div style="display:flex; gap:8px;">
-                    <button class="btn btn-success btn-sm" onclick="window.aiConfirmAction(${idx})"><i class="fa-solid fa-check"></i> تأكيد التنفيذ</button>
-                    <button class="btn btn-outline btn-sm" onclick="window.aiEditAction(${idx})"><i class="fa-solid fa-pen"></i> تعديل التفاصيل</button>
-                    <button class="btn btn-outline btn-sm" onclick="window.aiCancelAction(${idx})">إلغاء</button>
+                    <button type="button" class="btn btn-success btn-sm" data-ai-action="confirm-action" data-idx="${idx}"><i class="fa-solid fa-check"></i> تأكيد التنفيذ</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-ai-action="edit-action" data-idx="${idx}"><i class="fa-solid fa-pen"></i> تعديل التفاصيل</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-ai-action="cancel-action" data-idx="${idx}">إلغاء</button>
                 </div>
             </div>` : "";
 
@@ -243,10 +256,10 @@ function renderMessages(msgs) {
             ${confirmHtml}
             <div class="msg-meta">
                 ${sourcesHtml}
-                <button class="btn btn-outline btn-sm" onclick="window.aiCopyMsg(${idx})"><i class="fa-solid fa-copy"></i> نسخ</button>
+                <button type="button" class="btn btn-outline btn-sm" data-ai-action="copy-msg" data-idx="${idx}"><i class="fa-solid fa-copy"></i> نسخ</button>
                 ${m.data_table?.length ? `
-                    <button class="btn btn-outline btn-sm" onclick="window.aiExportExcel(${idx})"><i class="fa-solid fa-file-excel"></i> Excel</button>
-                    <button class="btn btn-outline btn-sm" onclick="window.aiExportPdf(${idx})"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-ai-action="export-excel" data-idx="${idx}"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-ai-action="export-pdf" data-idx="${idx}"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                 ` : ""}
             </div>
         </div>`;
@@ -280,9 +293,18 @@ function renderMessages(msgs) {
 
 async function queryPhase3KnowledgeBase(question) {
     try {
+        const { data: embeddingResult, error: embeddingError } = await supabase.functions.invoke("vexa-kb-embed", {
+            body: { mode: "query", texts: [question] }
+        });
+        if (embeddingError || !embeddingResult?.ok || !Array.isArray(embeddingResult.embeddings?.[0])) {
+            // Keyword retrieval remains available if the embedding provider is temporarily unavailable.
+            console.warn("Vexa KB query embedding unavailable; using keyword fallback.", embeddingError || embeddingResult?.error);
+        }
+        const queryEmbedding = Array.isArray(embeddingResult?.embeddings?.[0]) ? embeddingResult.embeddings[0] : null;
         const { data, error } = await supabase.rpc("kb_hybrid_search", {
             p_company_id: state.companyId,
             p_query: question,
+            p_query_embedding: queryEmbedding,
             p_top_k: 5
         });
         if (error || !Array.isArray(data) || !data.length) return { found: false, citations: [] };
@@ -398,14 +420,15 @@ async function sendUserMessage(text) {
     const activeConv = state.conversations.find(c => c.id === state.activeConvId);
     const externalCall = state.settings.active_provider !== "local_deterministic"
         ? async ({ question, ragSnippets, minimalContext }) => {
+            const clientRequestId = (globalThis.crypto?.randomUUID
+                ? globalThis.crypto.randomUUID()
+                : `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
             const { data, error } = await supabase.functions.invoke("vexa-ai-proxy", {
                 body: {
-                    company_id: state.companyId,
-                    provider: state.settings.active_provider,
-                    model: state.settings.model_name,
                     question,
                     minimal_context: minimalContext,
-                    rag_snippets: ragSnippets
+                    rag_snippets: ragSnippets,
+                    client_request_id: clientRequestId
                 }
             });
             if (error) throw error;
@@ -540,19 +563,10 @@ async function sendUserMessage(text) {
 
     if (activeConv) activeConv.context_state = reply.nextContext || {};
 
-    // Log local usage (zero cost) when external provider didn't log it
+    // Log zero-cost local telemetry exclusively via locked server-side RPC (B-2)
     if ((reply.provider || "local_deterministic") === "local_deterministic") {
-        await supabase.from("ai_usage_logs").insert({
-            company_id: state.companyId,
-            user_id: state.user.id,
-            user_role: state.role,
-            provider: "local_deterministic",
-            model: "vexa-local-engine",
-            prompt_tokens: 0,
-            completion_tokens: 0,
-            estimated_cost_usd: 0,
-            latency_ms: Math.round(performance.now() - t0),
-            status: "success"
+        await supabase.rpc("ai_log_local_telemetry", {
+            p_latency_ms: Math.max(0, Math.round(performance.now() - t0))
         });
     }
 
@@ -571,7 +585,7 @@ function renderKnowledgeBase() {
             <td><strong>${esc(d.title)}</strong></td>
             <td><span class="source-badge source-kb">${esc(d.category)}</span></td>
             <td style="max-width:340px; font-size:12px; color:var(--text-muted);">${esc((d.content_text || "").slice(0, 140))}...</td>
-            <td>${canEdit ? `<button class="btn btn-danger btn-sm" onclick="window.aiDeleteKb('${d.id}')"><i class="fa-solid fa-trash"></i></button>` : "قراءة"}</td>
+            <td>${canEdit ? `<button type="button" class="btn btn-danger btn-sm" data-ai-action="delete-kb" data-id="${esc(d.id)}"><i class="fa-solid fa-trash"></i></button>` : "قراءة"}</td>
         </tr>
     `).join("") : `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">لا توجد وثائق مضافة في قاعدة المعرفة بعد.</td></tr>`;
 }
@@ -650,13 +664,13 @@ function renderSettingsAndUsage() {
     $("setMonthlyBudget").value = state.settings.monthly_budget_usd ?? 25;
     $("setRetentionDays").value = state.settings.retention_days || 90;
 
-    const totalReqs = state.usageLogs.length;
-    const totalTokens = state.usageLogs.reduce((a, u) => a + (Number(u.prompt_tokens) || 0) + (Number(u.completion_tokens) || 0), 0);
-    const totalCost = state.usageLogs.reduce((a, u) => a + (Number(u.estimated_cost_usd) || 0), 0);
+    const totalReqs = state.usageSummary?.total_requests ?? state.usageLogs.length;
+    const totalTokens = state.usageSummary?.total_tokens ?? state.usageLogs.reduce((a, u) => a + (Number(u.prompt_tokens) || 0) + (Number(u.completion_tokens) || 0), 0);
+    const totalCost = state.usageSummary?.total_cost_usd ?? state.usageLogs.reduce((a, u) => a + (Number(u.estimated_cost_usd) || 0), 0);
     $("usageSummaryBar").innerHTML = `
-        <span class="source-badge">الطلبات المسجلة: ${totalReqs}</span>
-        <span class="source-badge">إجمالي الرموز (Tokens): ${totalTokens.toLocaleString()}</span>
-        <span class="source-badge source-kb">التكلفة التقديرية: $${totalCost.toFixed(4)}</span>
+        <span class="source-badge">الطلبات المسجلة: ${Number(totalReqs).toLocaleString()}</span>
+        <span class="source-badge">إجمالي الرموز (Tokens): ${Number(totalTokens).toLocaleString()}</span>
+        <span class="source-badge source-kb">التكلفة التقديرية: $${Number(totalCost || 0).toFixed(4)}</span>
     `;
 
     $("usageTbody").innerHTML = state.usageLogs.length ? state.usageLogs.slice(0, 20).map(u => `
@@ -746,6 +760,22 @@ function bindEvents() {
         await supabase.auth.signOut();
         window.location.href = "login.html";
     });
+
+    document.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-ai-action]");
+        if (!el) return;
+        const action = el.dataset.aiAction;
+        if (action === "ask-quick") window.aiAskQuick(el.dataset.question || "");
+        else if (action === "delete-conv") window.aiDeleteConv(el.dataset.id);
+        else if (action === "select-conv") window.aiSelectConv(el.dataset.id);
+        else if (action === "delete-kb") window.aiDeleteKb(el.dataset.id);
+        else if (action === "copy-msg") window.aiCopyMsg(Number(el.dataset.idx));
+        else if (action === "export-excel") window.aiExportExcel(Number(el.dataset.idx));
+        else if (action === "export-pdf") window.aiExportPdf(Number(el.dataset.idx));
+        else if (action === "confirm-action") window.aiConfirmAction(Number(el.dataset.idx));
+        else if (action === "edit-action") window.aiEditAction(Number(el.dataset.idx));
+        else if (action === "cancel-action") window.aiCancelAction(Number(el.dataset.idx));
+    });
 }
 
 window.aiAskQuick = (q) => sendUserMessage(q);
@@ -786,12 +816,7 @@ window.aiConfirmAction = async (idx) => {
         });
         resData = r.data; resErr = r.error;
     } else {
-        const r = await supabase.rpc("ai_execute_confirmed_action", {
-            p_company_id: state.companyId,
-            p_action_type: msg.pending_action.action_type,
-            p_params: msg.pending_action.params || {}
-        });
-        resData = r.data; resErr = r.error;
+        return Swal.fire("تأكيد أمني مطلوب", "تم تعطيل التنفيذ القديم بدون رمز تأكيد. يرجى إعادة طلب الإجراء لإنشاء رمز تأكيد صالح.", "warning");
     }
     if (resErr) return Swal.fire("تعذر التنفيذ", resErr.message, "error");
     msg.pending_action.executed = true;

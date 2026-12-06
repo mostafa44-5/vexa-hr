@@ -1,4 +1,4 @@
-import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect } from './supabase-init.js';
+import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, validateSafeUrl, parseStorageReference } from './supabase-init.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -91,7 +91,8 @@ function renderAdminRequests() {
     }
     tb.innerHTML = list.map(r => {
         const cls = r.status === "Approved" ? "badge-approved" : (r.status === "Rejected" ? "badge-rejected" : "badge-pending");
-        const att = r.attachment_url ? ` <a href="${esc(r.attachment_url)}" target="_blank" rel="noopener"><i class="fa-solid fa-paperclip"></i></a>` : "";
+        const validAtt = r.attachment_url && (parseStorageReference(r.attachment_url) || validateSafeUrl(r.attachment_url));
+        const att = validAtt ? ` <a href="#" data-vexa-storage-ref="${esc(r.attachment_url)}" rel="noopener noreferrer"><i class="fa-solid fa-paperclip"></i></a>` : "";
         const actions = r.status === "Pending"
             ? `<button type="button" class="btn-sm btn-approve" data-act="Approved" data-id="${esc(r.id)}"><i class="fa-solid fa-check"></i> اعتماد</button>
                <button type="button" class="btn-sm btn-reject" data-act="Rejected" data-id="${esc(r.id)}"><i class="fa-solid fa-xmark"></i> رفض</button>`
@@ -255,7 +256,7 @@ async function fetchAdminSurveys() {
 async function loadEmployeesForRecognition() {
     const sel = $("recogEmpSelect");
     if (!sel) return;
-    let q = supabase.from("employees").select("id, name, department");
+    let q = supabase.from("employees_directory").select("id, name, department");
     if (currentProfile.role === "manager") q = q.eq("department", currentProfile.department || "");
     const { data } = await q;
     sel.innerHTML = '<option value="">-- اختر الموظف --</option>' +

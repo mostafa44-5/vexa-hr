@@ -94,7 +94,7 @@ const canAdd = () => CAN_ADD_ROLES.includes(currentUserRole);
                 return;
             }
             const { data: deptEmps, error } = await supabase
-                .from("employees")
+                .from("employees_directory")
                 .select("id")
                 .eq("department", currentUserDept);
             if (error) throw error;
@@ -185,7 +185,7 @@ window.addEventListener("keydown", (e) => {
 async function fetchEmployeesForSelect() {
     if (!evalEmpSelect || !canAdd()) return;
     try {
-        let q = supabase.from("employees").select("id, name, department, role");
+        let q = supabase.from("employees_directory").select("id, name, department, role");
         if (currentUserRole === "manager") q = q.eq("department", currentUserDept);
 
         const { data, error } = await q;

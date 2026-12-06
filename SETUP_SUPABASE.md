@@ -4,10 +4,15 @@
 
 ## خطوات التشغيل (5 دقائق)
 
-### 1. إنشاء مشروع Supabase وتنفيذ قاعدة البيانات
+### 1. إنشاء مشروع Supabase وتنفيذ قاعدة البيانات بالترتيب المحدّث
 1. أنشئ مشروعاً جديداً في [Supabase Dashboard](https://supabase.com/dashboard).
-2. افتح **SQL Editor → New Query**، الصق محتوى ملف `supabase_schema.sql` بالكامل واضغط **Run**.
-   * سيقوم السكربت بإنشاء الـ 11 جدولاً، الـ Indexes، دالة `merge_payroll_records` للدمج الذري للرواتب، سياسات الـ RLS لكل دور (`admin`, `hr`, `manager`, `employee`)، حاويات التخزين (`cvs`, `documents`)، وتفعيل الـ Realtime لجدولي `hr_messages` و `leaves`.
+2. لتثبيت بيئة كاملة ومتوافقة أمنياً (النظام الأساسي + الميزات + تشديد المرحلة الأولى والمرحلة الثانية)، نفّذ ملفات SQL الـ **20** بالترتيب الدقيق الموضح في [`PHASE_1_UPDATED_SQL_EXECUTION_ORDER.md`](./PHASE_1_UPDATED_SQL_EXECUTION_ORDER.md) عبر **SQL Editor → New Query**:
+   - أولاً: الأساس `supabase_schema.sql` (1).
+   - ثانياً: حزم الميزات الـ 11 بالترتيب (2–12): `supabase_employee_experience_patch.sql` ثم `smart_attendance` ثم `compliance` ثم `workflow` ثم `vexa_ai_patch` ثم `phase2` ثم `intelligence` ثم `health_score` ثم `phase3` ثم `phase4` ثم `phase5`.
+   - ثالثاً: ملفات التشديد الأمني الثمانية بالترتيب (13–20): `supabase/migrations/001` حتى `008_security_ai_quota.sql`.
+   - في حال تحديث قاعدة بيانات موجودة مسبقاً: اتّبع سيناريو التحديث المناسب داخل [`PHASE_1_UPDATED_SQL_EXECUTION_ORDER.md`](./PHASE_1_UPDATED_SQL_EXECUTION_ORDER.md) (تشغيل `008` بعد `007` مع إعادة نشر `vexa-ai-proxy` و`vexa-kb-embed`).
+
+*(لإرشادات نشر Staging ورفع الـ Edge Functions الثلاثة وإغلاق التسجيل المفتوح `Allow new users to sign up = OFF`، راجع `STAGING_DEPLOYMENT_GUIDE.md`.)*
 
 ### 2. ربط مفاتيح المشروع في الكود
 1. افتح **Project Settings → API** في لوحة Supabase وانسخ `Project URL` و `anon public` key.
@@ -40,3 +45,6 @@
 
 ### 5. التشغيل
 افتح `login.html` عبر أي سيرفر محلي أو استضافة ثابتة (مثل Netlify / Vercel / Live Server) وسجّل الدخول بحساب الأدمن.
+
+### إضافة سياسات الشركة (Migration 009)
+بعد تنفيذ `008_security_ai_quota.sql`، نفّذ `supabase/migrations/009_company_policies.sql` مرة واحدة. بعد ذلك افتح `company-policies.html` بحساب Admin أو HR لضبط أيام العمل والعطلات وسياسة احتساب الإجازات. لا تعتبر الميزة مفعلة في قاعدة البيانات قبل تنفيذ Migration 009.

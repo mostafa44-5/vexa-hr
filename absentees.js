@@ -1,7 +1,7 @@
 import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect } from './supabase-init.js';
+import { loadCompanyPolicy, isCompanyWorkingDay, DEFAULT_COMPANY_POLICY } from './company-policy-engine.js';
 
 const APPROVED_LEAVE_STATUSES = ["مقبول نهائياً"];
-const WEEKEND_DAYS = [5, 6]; // الجمعة والسبت
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ALLOWED_ROLES = ["admin", "hr", "manager"];
 const NO_ACCESS_REDIRECT = "index.html";
@@ -27,6 +27,7 @@ let currentUserRole = "";
 let currentUserDept = "";
 let currentAbsentees = [];
 let requestId = 0;
+let companyPolicyData = { policy: DEFAULT_COMPANY_POLICY, holidays: [] };
 
 const STATUS_TYPES = {
     absent:  { order: 0 },
@@ -107,17 +108,19 @@ async function fetchAbsentees(dateStr) {
     showMessage("جاري فحص وتصنيف البيانات...");
 
     try {
-        let empQuery = supabase.from("employees").select("id, name, department, role");
+        let empQuery = supabase.from("employees_directory").select("id, name, department, role");
         if (currentUserRole === "manager") {
             empQuery = empQuery.eq("department", currentUserDept);
         }
 
-        const [empRes, attRes, leaveRes, holRes] = await Promise.all([
+        const [empRes, attRes, leaveRes, holRes, policyResult] = await Promise.all([
             empQuery,
             supabase.from("attendance").select("emp_id").eq("date", dateStr),
             supabase.from("leaves").select("emp_id, start_date, end_date").in("status", APPROVED_LEAVE_STATUSES),
-            supabase.from("holidays").select("date, name").eq("date", dateStr)
+            supabase.from("holidays").select("date, name").eq("date", dateStr),
+            loadCompanyPolicy()
         ]);
+        companyPolicyData = policyResult;
 
         if (empRes.error) throw empRes.error;
         if (attRes.error) throw attRes.error;
@@ -142,11 +145,12 @@ async function fetchAbsentees(dateStr) {
             }
         });
 
-        const holidayName = holRes.data && holRes.data.length > 0
+        const companyHoliday = (companyPolicyData.allHolidays || companyPolicyData.holidays || []).find(h => h.holiday_date === dateStr);
+        const holidayName = (holRes.data && holRes.data.length > 0)
             ? (holRes.data[0].name || "عطلة رسمية")
-            : "";
+            : (companyHoliday?.name || "");
 
-        const isWeekend = WEEKEND_DAYS.includes(parseLocalDate(dateStr).getDay());
+        const isWeekend = !isCompanyWorkingDay(dateStr, companyPolicyData.policy || DEFAULT_COMPANY_POLICY);
 
         currentAbsentees = [];
         emps.forEach(emp => {

@@ -12,7 +12,7 @@
     }
 
     const savedAutoHide = localStorage.getItem(SIDEBAR_KEY);
-    const isAutoHideInitial = savedAutoHide === null ? true : savedAutoHide === "true";
+    const isAutoHideInitial = savedAutoHide === null ? false : savedAutoHide === "true";
     if (isAutoHideInitial) {
         document.documentElement.classList.add("sidebar-autohide");
     }

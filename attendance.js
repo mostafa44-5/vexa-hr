@@ -121,7 +121,7 @@ async function loadEmployees() {
     empMap = {};
     totalActiveEmps = 0;
 
-    let q = supabase.from("employees").select("id, department, role");
+    let q = supabase.from("employees_directory").select("id, department, role");
     if (currentUserRole === "manager") {
         q = q.eq("department", currentUserDept);
     }

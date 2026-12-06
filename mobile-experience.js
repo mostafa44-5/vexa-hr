@@ -45,12 +45,14 @@
                 { id: "more", label: "المزيد", icon: "fa-bars", isMore: true }
             ];
 
+        const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
         const moreLinks = isEmployeePortal
             ? [
-                { label: "مفردات الراتب", icon: "fa-money-bill-wave", section: "payslip" },
+                { label: "مفردات الراتب", icon: "fa-money-bill-wave", section: "payroll" },
                 { label: "طلباتي الإدارية", icon: "fa-file-signature", section: "requests" },
                 { label: "الإشعارات", icon: "fa-bell", section: "notifications" },
-                { label: "مستنداتي", icon: "fa-folder-open", section: "documents" },
+                { label: "استبيانات الـ Pulse", icon: "fa-heart-pulse", section: "pulse" },
+                { label: "التقدير والمكافآت", icon: "fa-award", section: "recognition" },
                 { label: "ملفي الشخصي", icon: "fa-user", section: "profile" },
                 { label: "المساعد Vexa AI", icon: "fa-robot", href: "vexa-ai.html" }
             ]
@@ -62,6 +64,7 @@
                 { label: "أتمتة العمليات", icon: "fa-diagram-project", href: "workflows.html" },
                 { label: "الذكاء والتحليلات", icon: "fa-brain", href: "intelligence.html" },
                 { label: "الامتثال القانوني", icon: "fa-scale-balanced", href: "compliance.html" },
+                { label: "سياسات الشركة", icon: "fa-building-shield", href: "company-policies.html" },
                 { label: "الحضور الذكي GPS", icon: "fa-location-dot", href: "smart-attendance-settings.html" },
                 { label: "تجربة الموظف ESS", icon: "fa-id-card", href: "employee-experience-admin.html" },
                 { label: "الرواتب", icon: "fa-money-bill-wave", href: "payroll.html" },
@@ -77,13 +80,17 @@
         nav.setAttribute("aria-label", "Mobile Navigation");
         nav.innerHTML = primaryItems.map(item => {
             const isActive = !item.isMore && (item.id === page || (isEmployeePortal && item.id === "dashboard"));
+            const safeIcon = /^[a-zA-Z0-9-]+$/.test(item.icon) ? item.icon : "fa-circle";
+            const safeLabel = escHtml(item.label);
             if (item.isMore) {
-                return `<button type="button" class="vexa-bnav-item" id="vexaMoreToggleBtn"><i class="fa-solid ${item.icon}"></i><span>${item.label}</span></button>`;
+                return `<button type="button" class="vexa-bnav-item" id="vexaMoreToggleBtn"><i class="fa-solid ${safeIcon}"></i><span>${safeLabel}</span></button>`;
             }
             if (item.section) {
-                return `<button type="button" class="vexa-bnav-item ${isActive ? "active" : ""}" data-portal-sec="${item.section}"><i class="fa-solid ${item.icon}"></i><span>${item.label}</span></button>`;
+                const safeSec = /^[a-zA-Z0-9_-]+$/.test(item.section) ? item.section : "dashboard";
+                return `<button type="button" class="vexa-bnav-item ${isActive ? "active" : ""}" data-portal-sec="${safeSec}"><i class="fa-solid ${safeIcon}"></i><span>${safeLabel}</span></button>`;
             }
-            return `<a href="${item.href}" class="vexa-bnav-item ${isActive ? "active" : ""}"><i class="fa-solid ${item.icon}"></i><span>${item.label}</span></a>`;
+            const safeHref = /^[a-zA-Z0-9._-]+\.html$/.test(item.href) ? item.href : "#";
+            return `<a href="${safeHref}" class="vexa-bnav-item ${isActive ? "active" : ""}"><i class="fa-solid ${safeIcon}"></i><span>${safeLabel}</span></a>`;
         }).join("");
         document.body.appendChild(nav);
 
@@ -103,11 +110,15 @@
             </div>
             <div class="vexa-more-grid">
                 ${moreLinks.map(l => {
+                    const safeIcon = /^[a-zA-Z0-9-]+$/.test(l.icon) ? l.icon : "fa-circle";
+                    const safeLabel = escHtml(l.label);
                     if (l.section) {
-                        return `<button type="button" class="vexa-more-link" data-portal-sec="${l.section}"><i class="fa-solid ${l.icon}"></i><span>${l.label}</span></button>`;
+                        const safeSec = /^[a-zA-Z0-9_-]+$/.test(l.section) ? l.section : "dashboard";
+                        return `<button type="button" class="vexa-more-link" data-portal-sec="${safeSec}"><i class="fa-solid ${safeIcon}"></i><span>${safeLabel}</span></button>`;
                     }
                     const act = l.href === page ? "active" : "";
-                    return `<a href="${l.href}" class="vexa-more-link ${act}"><i class="fa-solid ${l.icon}"></i><span>${l.label}</span></a>`;
+                    const safeHref = /^[a-zA-Z0-9._-]+\.html$/.test(l.href) ? l.href : "#";
+                    return `<a href="${safeHref}" class="vexa-more-link ${act}"><i class="fa-solid ${safeIcon}"></i><span>${safeLabel}</span></a>`;
                 }).join("")}
                 <button type="button" class="vexa-more-link danger" id="vexaMobileLogoutBtn"><i class="fa-solid fa-right-from-bracket"></i><span>تسجيل الخروج</span></button>
             </div>
@@ -122,12 +133,13 @@
         document.getElementById("vexaCloseMoreBtn")?.addEventListener("click", closeDrawer);
         backdrop.addEventListener("click", closeDrawer);
 
-        // Wire Employee Portal section switching if on employee-portal.html
+        // Wire Employee Portal tab/section switching if on employee-portal.html
         if (isEmployeePortal) {
             document.querySelectorAll("[data-portal-sec]").forEach(btn => {
                 btn.addEventListener("click", () => {
-                    const sec = btn.getAttribute("data-portal-sec");
-                    const targetNav = document.querySelector(`[data-section="${sec}"], [onclick*="${sec}"]`);
+                    const sec = btn.getAttribute("data-portal-sec") || "";
+                    const escapedSec = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(sec) : sec.replace(/[^a-zA-Z0-9_-]/g, "");
+                    const targetNav = document.querySelector(`[data-tab="${escapedSec}"], [data-section="${escapedSec}"]`);
                     if (targetNav) targetNav.click();
                     document.querySelectorAll(".vexa-bnav-item").forEach(b => b.classList.remove("active"));
                     if (btn.classList.contains("vexa-bnav-item")) btn.classList.add("active");

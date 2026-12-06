@@ -1,5 +1,6 @@
 import {
-    supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, uploadFileAndGetUrl
+    supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, uploadFileAndGetUrl,
+    validateSafeUrl, parseStorageReference
 } from './supabase-init.js';
 
 // ==========================================
@@ -278,7 +279,7 @@ async function fetchInboxMessages() {
         const { data: msgs, error } = await supabase
             .from("hr_messages")
             .select("*")
-            .order("timestamp", { ascending: false });
+            .order("timestamp", { ascending: false }).order("id");
         if (error) throw error;
 
         if (!msgs || msgs.length === 0) {
@@ -491,19 +492,18 @@ async function fetchAllEmployeeDocs() {
     const msgEmpSelect = $("msgEmpSelect");
 
     try {
-        let empQuery = supabase.from("employees").select("id, name, department");
-        if (isManager()) empQuery = empQuery.eq("department", currentUserDept);
-
-        const [empRes, docsRes] = await Promise.all([
-            empQuery,
-            supabase.from("tracked_docs").select("*").order("timestamp", { ascending: false })
+        const [employees, docs] = await Promise.all([
+            fetchAllRows(() => {
+                let q = supabase.from("employees_directory").select("id, name, department").order("id");
+                if (isManager()) q = q.eq("department", currentUserDept);
+                return q;
+            }),
+            fetchAllRows(() => supabase.from("tracked_docs").select("*").order("timestamp", { ascending: false }).order("id"))
         ]);
-        if (empRes.error) throw empRes.error;
-        if (docsRes.error) throw docsRes.error;
 
         const empById = new Map();
         let empOptions = "";
-        (empRes.data || []).forEach(emp => {
+        (employees || []).forEach(emp => {
             if (isManager() && emp.department !== currentUserDept) return;
             empById.set(emp.id, emp);
             empOptions += `<option value="${esc(emp.id)}">${esc(emp.name)}</option>`;
@@ -518,7 +518,7 @@ async function fetchAllEmployeeDocs() {
         documentAlertsCount = 0;
         alertsArray = [];
 
-        (docsRes.data || []).forEach(data => {
+        (docs || []).forEach(data => {
             const emp = empById.get(data.emp_id);
             if (!emp || !data.expiry_date) return;
 
@@ -553,9 +553,10 @@ async function fetchAllEmployeeDocs() {
         }
 
         tableBody.innerHTML = allDocs.map(d => {
-            const safeUrl = /^https?:\/\//i.test(d.fileUrl || "") ? d.fileUrl : "";
+            const isPriv = Boolean(parseStorageReference(d.fileUrl));
+            const safeUrl = isPriv ? d.fileUrl : validateSafeUrl(d.fileUrl);
             const fileBtn = safeUrl
-                ? `<a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-view">عرض الملف</a>`
+                ? `<a href="#" data-vexa-storage-ref="${esc(safeUrl)}" class="btn-view">عرض الملف</a>`
                 : `<span style="color:gray; font-size:12px;">بدون مرفق</span>`;
             return `<tr>
                 <td style="color:var(--primary); font-weight:bold;">${esc(d.empName)}</td>
@@ -626,6 +627,18 @@ function drawChart(key, canvas, config) {
     charts[key] = new Chart(canvas.getContext('2d'), config);
 }
 
+async function fetchAllRows(buildQuery, pageSize = 1000) {
+    const rows = [];
+    for (let from = 0; ; from += pageSize) {
+        const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+        if (error) throw error;
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) break;
+    }
+    return rows;
+}
+
 async function loadDashboardData() {
     try {
         const last7Days = [];
@@ -638,15 +651,14 @@ async function loadDashboardData() {
             displayDays.push(`${d.getDate()}/${d.getMonth() + 1}`);
         }
 
-        let empQuery = supabase.from("employees").select("id, name, department, role, status");
-        if (isManager()) empQuery = empQuery.eq("department", currentUserDept);
-
-        const [empRes, attRes] = await Promise.all([
-            empQuery,
-            supabase.from("attendance").select("emp_id, date").in("date", last7Days)
+        const [employees, attendanceRows] = await Promise.all([
+            fetchAllRows(() => {
+                let q = supabase.from("employees_directory").select("id, name, department, role, status").order("id");
+                if (isManager()) q = q.eq("department", currentUserDept);
+                return q;
+            }),
+            fetchAllRows(() => supabase.from("attendance").select("emp_id, date").in("date", last7Days).order("date").order("emp_id").order("id"))
         ]);
-        if (empRes.error) throw empRes.error;
-        if (attRes.error) throw attRes.error;
 
         const depts = {};
         let totalEmp = 0;
@@ -654,7 +666,7 @@ async function loadDashboardData() {
         deptEmpIds = [];
         dashEmployees = [];
 
-        (empRes.data || []).forEach(data => {
+        (employees || []).forEach(data => {
             if (data.role === 'admin') return;
             if (isManager() && data.department !== currentUserDept) return;
 
@@ -703,10 +715,12 @@ async function loadDashboardData() {
         }
 
         const presentTodayIds = new Set();
-        (attRes.data || []).forEach(data => {
+        const attendanceDayKeys = new Set();
+        (attendanceRows || []).forEach(data => {
             if (isManager() && !deptEmpIds.includes(data.emp_id)) return;
             const index = last7Days.indexOf(data.date);
-            if (index !== -1) attendanceData[index]++;
+            const dayKey = `${data.emp_id}|${data.date}`;
+            if (index !== -1 && !attendanceDayKeys.has(dayKey)) { attendanceData[index]++; attendanceDayKeys.add(dayKey); }
             if (index === 6) presentTodayIds.add(data.emp_id);
         });
 

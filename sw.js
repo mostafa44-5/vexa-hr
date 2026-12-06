@@ -5,7 +5,7 @@
 //   - Caches ONLY static UI shell files and offline.html fallback.
 // ============================================================================
 
-const CACHE_NAME = "vexa-hr-shell-v1";
+const CACHE_NAME = "vexa-hr-shell-v4";
 const STATIC_SHELL = [
   "./offline.html",
   "./manifest.json",
@@ -56,17 +56,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static shell assets only: Cache-first with network fallback
+  // Same-origin application assets: network-first so deployments are not pinned to stale JS/CSS.
+  // Fall back to the last known-good cached asset only when offline.
   const isStaticAsset = /\.(css|js|png|svg|ico|json)$/i.test(url.pathname) && url.origin === self.location.origin;
   if (isStaticAsset) {
-    event.respondWith(
-      caches.match(req).then((cached) => cached || fetch(req).then((resp) => {
-        if (resp && resp.status === 200) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(req, { cache: "no-cache" });
+        if (response && response.status === 200 && response.type !== "opaque") {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(req, response.clone());
         }
-        return resp;
-      }))
-    );
+        return response;
+      } catch (error) {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+        throw error;
+      }
+    })());
   }
 });

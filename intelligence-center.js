@@ -2,7 +2,7 @@
 // Vexa AI Intelligence Center — Phase 5 Controller
 // Strictly Data-Driven; Zero LLM Forecast Fabrication; DB-Level RBAC Enforced
 // ============================================================================
-import { supabase, requireAuth } from "./supabase-init.js";
+import { supabase, requireAuth, isActiveEmployeeProfile, signOutAndRedirect } from "./supabase-init.js";
 import {
     MODEL_VERSION,
     timeBasedValidateAndForecast,
@@ -38,8 +38,13 @@ async function init() {
     if (!auth) return;
     state.user = auth.user;
 
-    const { data: me } = await supabase.from("employees").select("role").eq("id", state.user.id).maybeSingle();
-    state.role = me?.role || "employee";
+    const { data: me } = await supabase.from("employees").select("id, role, status").eq("id", state.user.id).maybeSingle();
+    if (!isActiveEmployeeProfile(me)) {
+        await Swal.fire("حساب غير نشط", "حسابك غير مفعل أو غير مسجل كموظف نشط.", "error");
+        await signOutAndRedirect("login.html");
+        return;
+    }
+    state.role = me.role || "employee";
     if (state.role === "employee") {
         await Swal.fire("غير مصرح", "مركز الذكاء التنبؤي متاح للإدارة وHR ومديري الأقسام فقط.", "warning");
         window.location.href = "employee-portal.html";
@@ -136,21 +141,21 @@ function renderProactiveAndOverview() {
     $("proactiveList").innerHTML = b.topHighlights.length ? b.topHighlights.map((r, i) => `
         <div style="padding:12px; border:1px solid var(--border-color); border-radius:10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <div>
-                <strong>${esc(r.title)}</strong> <span class="badge badge-${r.level}">${r.level}</span>
+                <strong>${esc(r.title)}</strong> <span class="badge badge-${esc(r.level)}">${esc(r.level)}</span>
                 <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${esc(r.description)}</div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-outline btn-sm" onclick="window.p5AlertState('${esc(r.risk_key)}', 'read')">تمت القراءة</button>
-                <button class="btn btn-outline btn-sm" onclick="window.p5AlertState('${esc(r.risk_key)}', 'snoozed')">تأجيل 24س</button>
-                <button class="btn btn-primary btn-sm" onclick="window.p5CreateTaskFromRisk(${i})">إنشاء مهمة</button>
+                <button type="button" class="btn btn-outline btn-sm" data-p5-action="alert-state" data-key="${esc(r.risk_key)}" data-status="read">تمت القراءة</button>
+                <button type="button" class="btn btn-outline btn-sm" data-p5-action="alert-state" data-key="${esc(r.risk_key)}" data-status="snoozed">تأجيل 24س</button>
+                <button type="button" class="btn btn-primary btn-sm" data-p5-action="create-task" data-idx="${i}">إنشاء مهمة</button>
             </div>
         </div>
     `).join("") : `<div style="color:var(--text-muted); font-size:13px;">لا توجد تنبيهات استباقية حرجة اليوم.</div>`;
 
     const hDelta = explainHealthScoreDelta(state.raw.health_snapshots || []);
     $("healthDeltaBox").innerHTML = hDelta.available
-        ? `<p style="font-size:14px;"><strong>آخر نتيجة Health Score (${hDelta.latestDate}):</strong> ${hDelta.latestScore}/100 ${hDelta.delta !== null ? `(التغير: ${hDelta.delta >= 0 ? "+" : ""}${hDelta.delta})` : ""} | <span class="badge badge-info">Data Confidence: ${esc(hDelta.dataConfidence)}</span></p>
-           <div style="margin-top:8px; font-size:12.5px; color:var(--text-muted);">${hDelta.drivers.length ? "أبرز المؤشرات المؤثرة: " + hDelta.drivers.map(d => `${d.category} (${d.delta >= 0 ? "+" : ""}${d.delta})`).join(" • ") : "لا يوجد تغيّر كبير مقارنة بالتقييم السابق."}</div>`
+        ? `<p style="font-size:14px;"><strong>آخر نتيجة Health Score (${esc(hDelta.latestDate)}):</strong> ${esc(hDelta.latestScore)}/100 ${hDelta.delta !== null ? `(التغير: ${hDelta.delta >= 0 ? "+" : ""}${Number(hDelta.delta)})` : ""} | <span class="badge badge-info">Data Confidence: ${esc(hDelta.dataConfidence)}</span></p>
+           <div style="margin-top:8px; font-size:12.5px; color:var(--text-muted);">${hDelta.drivers.length ? "أبرز المؤشرات المؤثرة: " + hDelta.drivers.map(d => `${esc(d.category)} (${d.delta >= 0 ? "+" : ""}${Number(d.delta)})`).join(" • ") : "لا يوجد تغيّر كبير مقارنة بالتقييم السابق."}</div>`
         : `<div style="font-size:13px; color:var(--text-muted);">${esc(hDelta.message)}</div>`;
 }
 
@@ -210,12 +215,12 @@ function renderExplainableRisks() {
     $("risksContainer").innerHTML = state.risks.length ? state.risks.map((r, i) => `
         <div style="padding:14px; border:1px solid var(--border-color); border-radius:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <div>
-                <strong>${esc(r.title)}</strong> <span class="badge badge-${r.level}">${r.level}</span> <span class="badge badge-info">${esc(r.category)}</span>
+                <strong>${esc(r.title)}</strong> <span class="badge badge-${esc(r.level)}">${esc(r.level)}</span> <span class="badge badge-info">${esc(r.category)}</span>
                 <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">${esc(r.description)}</div>
             </div>
             <div style="display:flex; gap:6px;">
-                <button class="btn btn-outline btn-sm" onclick="window.p5ExplainRisk(${i})"><i class="fa-solid fa-circle-question"></i> لماذا هذا التصنيف؟</button>
-                <button class="btn btn-primary btn-sm" onclick="window.p5CreateTaskFromRisk(${i})"><i class="fa-solid fa-plus"></i> تحويل لمهمة</button>
+                <button type="button" class="btn btn-outline btn-sm" data-p5-action="explain-risk" data-idx="${i}"><i class="fa-solid fa-circle-question"></i> لماذا هذا التصنيف؟</button>
+                <button type="button" class="btn btn-primary btn-sm" data-p5-action="create-task" data-idx="${i}"><i class="fa-solid fa-plus"></i> تحويل لمهمة</button>
             </div>
         </div>
     `).join("") : `<div style="font-size:13px; color:var(--text-muted);">لا توجد مخاطر مصنّفة حالياً في نطاق بياناتك.</div>`;
@@ -225,13 +230,13 @@ function renderRecommendations() {
     $("recsContainer").innerHTML = state.recs.length ? state.recs.map((rec, i) => `
         <div style="padding:14px; border:1px solid var(--border-color); border-radius:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <div>
-                <strong>${esc(rec.title)}</strong> <span class="badge badge-${rec.priority}">${rec.priority}</span>
+                <strong>${esc(rec.title)}</strong> <span class="badge badge-${esc(rec.priority)}">${esc(rec.priority)}</span>
                 <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">${esc(rec.description)}</div>
                 <div style="font-size:11.5px; color:var(--vexa-blue-dark); margin-top:3px;">الأثر المتوقع: ${esc(rec.expected_impact)} | المدة المقترحة: ${esc(rec.suggested_timeline)} | المسؤول: ${esc(rec.responsible_role)}</div>
             </div>
             <div style="display:flex; gap:6px;">
-                <button class="btn btn-success btn-sm" onclick="window.p5SaveRecStatus(${i}, 'accepted')">قبول</button>
-                <button class="btn btn-outline btn-sm" onclick="window.p5SaveRecStatus(${i}, 'rejected')">رفض</button>
+                <button type="button" class="btn btn-success btn-sm" data-p5-action="rec-status" data-idx="${i}" data-status="accepted">قبول</button>
+                <button type="button" class="btn btn-outline btn-sm" data-p5-action="rec-status" data-idx="${i}" data-status="rejected">رفض</button>
             </div>
         </div>
     `).join("") : `<div style="font-size:13px; color:var(--text-muted);">لا توجد توصيات جديدة حالياً.</div>`;
@@ -347,6 +352,16 @@ function bindEvents() {
         e.preventDefault();
         await supabase.auth.signOut();
         window.location.href = "login.html";
+    });
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-p5-action]");
+        if (!btn) return;
+        const action = btn.dataset.p5Action;
+        if (action === "alert-state") window.p5AlertState(btn.dataset.key, btn.dataset.status);
+        else if (action === "create-task") window.p5CreateTaskFromRisk(Number(btn.dataset.idx));
+        else if (action === "explain-risk") window.p5ExplainRisk(Number(btn.dataset.idx));
+        else if (action === "rec-status") window.p5SaveRecStatus(Number(btn.dataset.idx), btn.dataset.status);
     });
 }
 

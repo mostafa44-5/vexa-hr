@@ -2,7 +2,7 @@
 // Vexa AI Knowledge Base — Document Upload, Text Extraction, Chunking,
 // Private Storage, Approval Workflow, Versioning & Quality Management
 // ============================================================================
-import { supabase, requireAuth } from "./supabase-init.js";
+import { supabase, requireAuth, validateSafeUrl, isActiveEmployeeProfile, signOutAndRedirect } from "./supabase-init.js";
 import {
     validateKnowledgeFile,
     assessExtractedTextQuality,
@@ -35,8 +35,13 @@ async function init() {
     if (!auth) return;
     state.user = auth.user;
 
-    const { data: me } = await supabase.from("employees").select("role").eq("id", state.user.id).maybeSingle();
-    state.role = me?.role || "employee";
+    const { data: me } = await supabase.from("employees").select("id, role, status").eq("id", state.user.id).maybeSingle();
+    if (!isActiveEmployeeProfile(me)) {
+        await Swal.fire("حساب غير نشط", "حسابك غير مفعل أو غير مسجل كموظف نشط.", "error");
+        await signOutAndRedirect("login.html");
+        return;
+    }
+    state.role = me.role || "employee";
     if (!["admin", "hr"].includes(state.role)) {
         await Swal.fire("غير مصرح", "إدارة قاعدة المعرفة متاحة لـ Admin وHR فقط.", "warning");
         window.location.href = "vexa-ai.html";
@@ -125,10 +130,10 @@ function renderDocuments() {
             <td><span class="badge badge-${d.processing_status}">${esc(d.processing_status)}</span> (${d.chunks_count})</td>
             <td>${d.usage_count || 0}</td>
             <td style="display:flex; gap:5px; flex-wrap:wrap;">
-                ${d.approval_status !== "approved" && d.processing_status === "completed" ? `<button class="btn btn-success btn-sm" onclick="window.kbApprove('${d.id}', 'approved')">اعتماد</button>` : ""}
-                ${d.approval_status === "approved" ? `<button class="btn btn-outline btn-sm" onclick="window.kbApprove('${d.id}', 'archived')">أرشفة</button>` : ""}
-                ${d.storage_path ? `<button class="btn btn-outline btn-sm" onclick="window.kbDownload('${esc(d.storage_path)}')"><i class="fa-solid fa-download"></i></button>` : ""}
-                <button class="btn btn-danger btn-sm" onclick="window.kbDeleteDoc('${d.id}', '${esc(d.storage_path || "")}')"><i class="fa-solid fa-trash"></i></button>
+                ${d.approval_status !== "approved" && d.processing_status === "completed" ? `<button type="button" class="btn btn-success btn-sm" data-kb-action="approve" data-id="${esc(d.id)}" data-status="approved">اعتماد</button>` : ""}
+                ${d.approval_status === "approved" ? `<button type="button" class="btn btn-outline btn-sm" data-kb-action="approve" data-id="${esc(d.id)}" data-status="archived">أرشفة</button>` : ""}
+                ${d.storage_path ? `<button type="button" class="btn btn-outline btn-sm" data-kb-action="download" data-path="${esc(d.storage_path)}"><i class="fa-solid fa-download"></i></button>` : ""}
+                <button type="button" class="btn btn-danger btn-sm" data-kb-action="delete-doc" data-id="${esc(d.id)}" data-path="${esc(d.storage_path || "")}"><i class="fa-solid fa-trash"></i></button>
             </td>
         </tr>
     `).join("") : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">لا توجد مستندات مطابقة.</td></tr>`;
@@ -141,7 +146,7 @@ function renderCategoriesTable() {
             <td><strong>${esc(c.name_ar)}</strong></td>
             <td>${esc(c.name_en)}</td>
             <td>${usedCount}</td>
-            <td>${usedCount === 0 && !c.is_default ? `<button class="btn btn-danger btn-sm" onclick="window.kbDeleteCat('${c.id}')">حذف</button>` : `<span style="font-size:11px; color:var(--text-muted);">${c.is_default ? "افتراضي" : "مستخدم"}</span>`}</td>
+            <td>${usedCount === 0 && !c.is_default ? `<button type="button" class="btn btn-danger btn-sm" data-kb-action="delete-cat" data-id="${esc(c.id)}">حذف</button>` : `<span style="font-size:11px; color:var(--text-muted);">${c.is_default ? "افتراضي" : "مستخدم"}</span>`}</td>
         </tr>`;
     }).join("");
 }
@@ -223,7 +228,7 @@ async function handleUploadAndProcess() {
         const buf = await file.arrayBuffer();
         const headerBytes = new Uint8Array(buf.slice(0, 8));
         const val = validateKnowledgeFile({ fileName: file.name, sizeBytes: file.size, headerBytes });
-        if (!val.valid) return Swal.fire("ملف مرفوض", val.errors.join("<br>"), "error");
+        if (!val.valid) return Swal.fire({ title: "ملف مرفوض", html: val.errors.map(esc).join("<br>"), icon: "error" });
         ext = val.ext;
         fileSize = file.size;
         contentHash = await sha256Hex(buf);
@@ -300,7 +305,7 @@ async function handleUploadAndProcess() {
     let embModel = "keyword-hybrid-v1";
     try {
         const { data: embRes } = await supabase.functions.invoke("vexa-kb-embed", {
-            body: { texts: chunks.map(c => c.extracted_text), provider: "gemini" }
+            body: { texts: chunks.map(c => c.extracted_text), provider: "gemini", mode: "index" }
         });
         if (embRes?.ok && Array.isArray(embRes.embeddings) && embRes.embeddings.length === chunks.length) {
             embeddings = embRes.embeddings;
@@ -380,6 +385,16 @@ function bindEvents() {
         await supabase.auth.signOut();
         window.location.href = "login.html";
     });
+
+    document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-kb-action]");
+        if (!btn) return;
+        const action = btn.dataset.kbAction;
+        if (action === "approve") window.kbApprove(btn.dataset.id, btn.dataset.status);
+        else if (action === "download") window.kbDownload(btn.dataset.path);
+        else if (action === "delete-doc") window.kbDeleteDoc(btn.dataset.id, btn.dataset.path);
+        else if (action === "delete-cat") window.kbDeleteCat(btn.dataset.id);
+    });
 }
 
 window.kbApprove = async (docId, status) => {
@@ -392,7 +407,9 @@ window.kbApprove = async (docId, status) => {
 window.kbDownload = async (path) => {
     const { data, error } = await supabase.storage.from("vexa_kb_private").createSignedUrl(path, 120);
     if (error || !data?.signedUrl) return Swal.fire("خطأ", error?.message || "تعذر إنشاء رابط تحميل مؤقت.", "error");
-    window.open(data.signedUrl, "_blank");
+    const safeSigned = validateSafeUrl(data.signedUrl);
+    if (!safeSigned) return Swal.fire("رابط غير آمن", "تم حظر فتح الرابط لأسباب أمنية.", "error");
+    window.open(safeSigned, "_blank", "noopener,noreferrer");
 };
 
 window.kbDeleteDoc = async (docId, path) => {

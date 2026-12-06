@@ -187,7 +187,7 @@ BEGIN
 
         SELECT COUNT(*) INTO v_my_reqs
         FROM public.employee_requests
-        WHERE emp_id = v_uid AND status = 'pending';
+        WHERE emp_id = v_uid AND status = 'Pending';
 
         SELECT (records -> v_uid::TEXT ->> 'net')::NUMERIC
         INTO v_my_net
@@ -413,7 +413,7 @@ BEGIN
             v_uid, COALESCE(v_me.name, 'موظف'), 'attendance_correction',
             'طلب تصحيح حضور بتاريخ ' || COALESCE(p_params->>'date', TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD')),
             COALESCE(p_params->>'reason', 'تم الإنشاء عبر Vexa AI بعد تأكيد المستخدم'),
-            'pending'
+            'Pending'
         ) RETURNING id INTO v_new_id;
 
     ELSIF p_action_type = 'create_hr_task' THEN

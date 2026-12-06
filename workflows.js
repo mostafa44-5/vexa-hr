@@ -2,7 +2,7 @@
 // Vexa Workflow Automation — UI Controller & Supabase Integration
 // Zero service_role keys; enforces DB RLS & SECURITY DEFINER RPCs
 // ============================================================================
-import { supabase, requireAuth } from "./supabase-init.js";
+import { supabase, requireAuth, isActiveEmployeeProfile, signOutAndRedirect } from "./supabase-init.js";
 import {
     TRIGGER_REGISTRY,
     CONDITION_OPERATORS,
@@ -70,11 +70,17 @@ async function init() {
 
     const { data: me } = await supabase
         .from("employees")
-        .select("role, name, department")
+        .select("id, role, name, department, status")
         .eq("id", state.user.id)
         .maybeSingle();
 
-    state.role = me?.role || "employee";
+    if (!isActiveEmployeeProfile(me)) {
+        await Swal.fire("حساب غير نشط", "حسابك غير مفعل أو غير مسجل كموظف نشط.", "error");
+        await signOutAndRedirect("login.html");
+        return;
+    }
+
+    state.role = me.role || "employee";
 
     // Employees only see their own approvals & tasks; Admin/HR/Manager see full workspace
     if (state.role === "employee") {
@@ -224,10 +230,10 @@ function renderWorkflowsList() {
             <div style="font-size:11px; color:var(--text-muted);">آخر تعديل: ${fmtTime(w.updated_at)}</div>
             ${canEdit ? `
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
-                <button class="btn btn-primary btn-sm" onclick="window.wfRunManual('${w.id}')"><i class="fa-solid fa-play"></i> تشغيل</button>
-                <button class="btn btn-outline btn-sm" onclick="window.wfEdit('${w.id}')"><i class="fa-solid fa-pen"></i> تعديل</button>
-                <button class="btn btn-outline btn-sm" onclick="window.wfToggle('${w.id}', '${w.status}')"><i class="fa-solid fa-power-off"></i> ${w.status === "active" ? "إيقاف" : "تفعيل"}</button>
-                <button class="btn btn-danger btn-sm" onclick="window.wfDelete('${w.id}')"><i class="fa-solid fa-trash"></i></button>
+                <button type="button" class="btn btn-primary btn-sm" data-wf-action="run-manual" data-id="${escapeHtml(w.id)}"><i class="fa-solid fa-play"></i> تشغيل</button>
+                <button type="button" class="btn btn-outline btn-sm" data-wf-action="edit" data-id="${escapeHtml(w.id)}"><i class="fa-solid fa-pen"></i> تعديل</button>
+                <button type="button" class="btn btn-outline btn-sm" data-wf-action="toggle" data-id="${escapeHtml(w.id)}" data-status="${escapeHtml(w.status)}"><i class="fa-solid fa-power-off"></i> ${w.status === "active" ? "إيقاف" : "تفعيل"}</button>
+                <button type="button" class="btn btn-danger btn-sm" data-wf-action="delete" data-id="${escapeHtml(w.id)}"><i class="fa-solid fa-trash"></i></button>
             </div>` : ""}
         </div>
     `).join("");
@@ -263,13 +269,13 @@ function renderConditionsBuilder() {
     }
     $("conditionsContainer").innerHTML = state.builderConditions.map((c, idx) => `
         <div class="cond-row">
-            <input type="text" class="form-control" placeholder="الحقل (مثال: department, delay_minutes)" value="${escapeHtml(c.field)}" onchange="window.wfUpdateCond(${idx}, 'field', this.value)">
-            <select class="form-control" onchange="window.wfUpdateCond(${idx}, 'operator', this.value)">
+            <input type="text" class="form-control" placeholder="الحقل (مثال: department, delay_minutes)" value="${escapeHtml(c.field)}" data-wf-change="cond" data-idx="${idx}" data-key="field">
+            <select class="form-control" data-wf-change="cond" data-idx="${idx}" data-key="operator">
                 ${CONDITION_OPERATORS.map(op => `<option value="${op.id}" ${c.operator === op.id ? "selected" : ""}>${op.labelAr}</option>`).join("")}
             </select>
-            <input type="text" class="form-control" placeholder="القيمة" value="${escapeHtml(c.value)}" onchange="window.wfUpdateCond(${idx}, 'value', this.value)">
-            <input type="text" class="form-control" placeholder="القيمة 2 (لـ between)" value="${escapeHtml(c.value2 || "")}" onchange="window.wfUpdateCond(${idx}, 'value2', this.value)">
-            <button class="btn btn-danger btn-sm" onclick="window.wfRemoveCond(${idx})"><i class="fa-solid fa-xmark"></i></button>
+            <input type="text" class="form-control" placeholder="القيمة" value="${escapeHtml(c.value)}" data-wf-change="cond" data-idx="${idx}" data-key="value">
+            <input type="text" class="form-control" placeholder="القيمة 2 (لـ between)" value="${escapeHtml(c.value2 || "")}" data-wf-change="cond" data-idx="${idx}" data-key="value2">
+            <button type="button" class="btn btn-danger btn-sm" data-wf-action="remove-cond" data-idx="${idx}"><i class="fa-solid fa-xmark"></i></button>
         </div>
     `).join("");
     renderFlowPreview();
@@ -295,15 +301,15 @@ function renderStepsBuilder() {
             <div class="form-grid">
                 <div class="form-group">
                     <label>الخطوة #${idx + 1} (${isApp ? "موافقة بشرية" : "إجراء تلقائي"})</label>
-                    <select class="form-control" onchange="window.wfUpdateStep(${idx}, 'action_type', this.value)">${actionOpts}</select>
+                    <select class="form-control" data-wf-change="step" data-idx="${idx}" data-key="action_type">${actionOpts}</select>
                 </div>
                 <div class="form-group">
                     <label>عنوان الخطوة</label>
-                    <input type="text" class="form-control" value="${escapeHtml(s.label || "")}" onchange="window.wfUpdateStep(${idx}, 'label', this.value)">
+                    <input type="text" class="form-control" value="${escapeHtml(s.label || "")}" data-wf-change="step" data-idx="${idx}" data-key="label">
                 </div>
                 <div class="form-group">
                     <label>المسار الشرطي (Branch)</label>
-                    <select class="form-control" onchange="window.wfUpdateStep(${idx}, 'branch', this.value)">
+                    <select class="form-control" data-wf-change="step" data-idx="${idx}" data-key="branch">
                         <option value="always" ${s.branch === "always" ? "selected" : ""}>دائماً (Always)</option>
                         <option value="true" ${s.branch === "true" ? "selected" : ""}>عند تحقق الشروط (IF True)</option>
                         <option value="false" ${s.branch === "false" ? "selected" : ""}>عند عدم تحقق الشروط (ELSE False)</option>
@@ -312,7 +318,7 @@ function renderStepsBuilder() {
                 ${isApp ? `
                 <div class="form-group">
                     <label>مسؤول الموافقة / النمط</label>
-                    <select class="form-control" onchange="window.wfUpdateStepCfg(${idx}, 'approver_role', this.value)">
+                    <select class="form-control" data-wf-change="step-cfg" data-idx="${idx}" data-key="approver_role">
                         <option value="manager" ${(s.config?.approver_role) === "manager" ? "selected" : ""}>المدير المباشر (Manager)</option>
                         <option value="hr" ${(s.config?.approver_role) === "hr" ? "selected" : ""}>مدير الموارد البشرية (HR)</option>
                         <option value="admin" ${(s.config?.approver_role) === "admin" ? "selected" : ""}>مدير النظام (Admin)</option>
@@ -320,14 +326,14 @@ function renderStepsBuilder() {
                 </div>` : `
                 <div class="form-group">
                     <label>المستهدف / الأولوية</label>
-                    <select class="form-control" onchange="window.wfUpdateStepCfg(${idx}, 'assigned_role', this.value)">
+                    <select class="form-control" data-wf-change="step-cfg" data-idx="${idx}" data-key="assigned_role">
                         <option value="hr" ${(s.config?.assigned_role) === "hr" ? "selected" : ""}>HR</option>
                         <option value="manager" ${(s.config?.assigned_role) === "manager" ? "selected" : ""}>Department Manager</option>
                         <option value="employee" ${(s.config?.assigned_role) === "employee" ? "selected" : ""}>Employee</option>
                     </select>
                 </div>`}
             </div>
-            <button class="btn btn-danger btn-sm" onclick="window.wfRemoveStep(${idx})"><i class="fa-solid fa-trash"></i></button>
+            <button type="button" class="btn btn-danger btn-sm" data-wf-action="remove-step" data-idx="${idx}"><i class="fa-solid fa-trash"></i></button>
         </div>`;
     }).join("");
 
@@ -601,8 +607,8 @@ function renderTemplates() {
                 <span class="badge badge-inactive">${t.steps.length} خطوات</span>
             </div>
             <div style="display:flex; gap:8px; margin-top:6px;">
-                <button class="btn btn-primary btn-sm" onclick="window.wfUseTemplate('${t.key}', true)"><i class="fa-solid fa-play"></i> تفعيل مباشر</button>
-                <button class="btn btn-outline btn-sm" onclick="window.wfUseTemplate('${t.key}', false)"><i class="fa-solid fa-pen"></i> تخصيص في المنشئ</button>
+                <button type="button" class="btn btn-primary btn-sm" data-wf-action="use-template" data-key="${escapeHtml(t.key)}" data-activate="true"><i class="fa-solid fa-play"></i> تفعيل مباشر</button>
+                <button type="button" class="btn btn-outline btn-sm" data-wf-action="use-template" data-key="${escapeHtml(t.key)}" data-activate="false"><i class="fa-solid fa-pen"></i> تخصيص في المنشئ</button>
             </div>
         </div>
     `).join("");
@@ -616,13 +622,13 @@ function renderApprovalsAndTasks() {
         <tr>
             <td><strong>${escapeHtml(a.summary)}</strong></td>
             <td>${escapeHtml(a.related_emp_name || "—")}</td>
-            <td>المستوى ${a.level_order} (${a.approval_mode})</td>
+            <td>المستوى ${a.level_order} (${escapeHtml(a.approval_mode)})</td>
             <td>${escapeHtml(a.approver_role)}</td>
-            <td><span class="badge badge-${a.status}">${a.status}</span></td>
+            <td><span class="badge badge-${escapeHtml(a.status)}">${escapeHtml(a.status)}</span></td>
             <td>
                 ${a.status === "pending" || a.status === "escalated" ? `
-                    <button class="btn btn-success btn-sm" onclick="window.wfDecideApproval('${a.id}', 'approved')">اعتماد</button>
-                    <button class="btn btn-danger btn-sm" onclick="window.wfDecideApproval('${a.id}', 'rejected')">رفض</button>
+                    <button type="button" class="btn btn-success btn-sm" data-wf-action="decide-approval" data-id="${escapeHtml(a.id)}" data-decision="approved">اعتماد</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-wf-action="decide-approval" data-id="${escapeHtml(a.id)}" data-decision="rejected">رفض</button>
                 ` : `<span style="font-size:11px; color:var(--text-muted);">${escapeHtml(a.decided_by_name || "—")}</span>`}
             </td>
         </tr>
@@ -632,11 +638,11 @@ function renderApprovalsAndTasks() {
         <tr>
             <td><strong>${escapeHtml(t.title)}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(t.description)}</div></td>
             <td>${escapeHtml(t.related_emp_name || "—")}</td>
-            <td><span class="badge badge-${t.priority === "urgent" ? "urgent" : "info"}">${t.priority}</span></td>
+            <td><span class="badge badge-${t.priority === "urgent" ? "urgent" : "info"}">${escapeHtml(t.priority)}</span></td>
             <td>${escapeHtml(t.due_date || "—")}</td>
-            <td><span class="badge badge-${t.status === "completed" ? "completed" : "open"}">${t.status}</span></td>
+            <td><span class="badge badge-${t.status === "completed" ? "completed" : "open"}">${escapeHtml(t.status)}</span></td>
             <td>
-                ${t.status !== "completed" ? `<button class="btn btn-success btn-sm" onclick="window.wfCompleteTask('${t.id}')"><i class="fa-solid fa-check"></i> إنجاز</button>` : "مكتملة"}
+                ${t.status !== "completed" ? `<button type="button" class="btn btn-success btn-sm" data-wf-action="complete-task" data-id="${escapeHtml(t.id)}"><i class="fa-solid fa-check"></i> إنجاز</button>` : "مكتملة"}
             </td>
         </tr>
     `).join("") : `<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">لا توجد مهام تلقائية حالياً.</td></tr>`;
@@ -651,12 +657,12 @@ function renderHistory() {
             <td><strong>${escapeHtml(e.workflow_name)}</strong></td>
             <td><span class="badge badge-info">${escapeHtml(e.trigger_event)}</span></td>
             <td>${escapeHtml(e.related_emp_name || "—")}</td>
-            <td><span class="badge badge-${e.status}">${e.status}</span></td>
+            <td><span class="badge badge-${escapeHtml(e.status)}">${escapeHtml(e.status)}</span></td>
             <td>${e.actions_executed} / ${e.failed_actions}</td>
             <td>${fmtTime(e.started_at)}</td>
             <td style="display:flex; gap:6px;">
-                <button class="btn btn-outline btn-sm" onclick="window.wfViewTimeline('${e.id}')"><i class="fa-solid fa-timeline"></i> السجل</button>
-                ${e.status === "failed" ? `<button class="btn btn-warning btn-sm" onclick="window.wfRetryExec('${e.id}')"><i class="fa-solid fa-rotate-right"></i> إعادة آمنة</button>` : ""}
+                <button type="button" class="btn btn-outline btn-sm" data-wf-action="view-timeline" data-id="${escapeHtml(e.id)}"><i class="fa-solid fa-timeline"></i> السجل</button>
+                ${e.status === "failed" ? `<button type="button" class="btn btn-warning btn-sm" data-wf-action="retry-exec" data-id="${escapeHtml(e.id)}"><i class="fa-solid fa-rotate-right"></i> إعادة آمنة</button>` : ""}
             </td>
         </tr>
     `).join("") : `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">لا توجد سجلات تنفيذ حتى الآن.</td></tr>`;
@@ -755,6 +761,34 @@ function bindEvents() {
     $("logoutBtn").addEventListener("click", async () => {
         await supabase.auth.signOut();
         window.location.href = "login.html";
+    });
+
+    document.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-wf-action]");
+        if (!el) return;
+        const action = el.dataset.wfAction;
+        if (action === "run-manual") window.wfRunManual(el.dataset.id);
+        else if (action === "edit") window.wfEdit(el.dataset.id);
+        else if (action === "toggle") window.wfToggle(el.dataset.id, el.dataset.status);
+        else if (action === "delete") window.wfDelete(el.dataset.id);
+        else if (action === "remove-cond") window.wfRemoveCond(Number(el.dataset.idx));
+        else if (action === "remove-step") window.wfRemoveStep(Number(el.dataset.idx));
+        else if (action === "use-template") window.wfUseTemplate(el.dataset.key, el.dataset.activate === "true");
+        else if (action === "decide-approval") window.wfDecideApproval(el.dataset.id, el.dataset.decision);
+        else if (action === "complete-task") window.wfCompleteTask(el.dataset.id);
+        else if (action === "view-timeline") window.wfViewTimeline(el.dataset.id);
+        else if (action === "retry-exec") window.wfRetryExec(el.dataset.id);
+    });
+
+    document.addEventListener("change", (e) => {
+        const el = e.target.closest("[data-wf-change]");
+        if (!el) return;
+        const kind = el.dataset.wfChange;
+        const idx = Number(el.dataset.idx);
+        const key = el.dataset.key;
+        if (kind === "cond") window.wfUpdateCond(idx, key, el.value);
+        else if (kind === "step") window.wfUpdateStep(idx, key, el.value);
+        else if (kind === "step-cfg") window.wfUpdateStepCfg(idx, key, el.value);
     });
 }
 

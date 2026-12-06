@@ -98,7 +98,7 @@ window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal()
 // 3. الموظفين
 async function loadEmployees() {
     try {
-        let q = supabase.from("employees").select("id, name, department, role");
+        let q = supabase.from("employees_directory").select("id, name, department, role");
         if (isManager()) q = q.eq("department", currentUserDept);
 
         const { data, error } = await q;

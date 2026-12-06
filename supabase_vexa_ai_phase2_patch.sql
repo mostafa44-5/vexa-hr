@@ -38,9 +38,11 @@ CREATE OR REPLACE FUNCTION public.ai_count_working_days(
 RETURNS INTEGER
 LANGUAGE sql
 IMMUTABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
 AS $$
     SELECT COALESCE(COUNT(*)::INT, 0)
-    FROM generate_series(p_start, p_end, INTERVAL '1 day') AS d
+    FROM pg_catalog.generate_series(p_start, p_end, INTERVAL '1 day') AS d
     WHERE EXTRACT(DOW FROM d) NOT IN (5, 6); -- Sun-Thu Egyptian workweek
 $$;
 

@@ -1,4 +1,4 @@
-import { supabase, getEmployeeProfile } from './supabase-init.js';
+import { supabase, getEmployeeProfile, isActiveEmployeeProfile } from './supabase-init.js';
 
 // تعريف عناصر الـ DOM
 const loginForm = document.getElementById('loginForm');
@@ -21,7 +21,7 @@ let redirected = false;
     }
 })();
 
-// جلب دور المستخدم من Supabase وتوجيهه للصفحة المناسبة
+// جلب دور المستخدم من Supabase والتحقق من أن الحساب نشط وتوجيهه للصفحة المناسبة
 async function redirectByRole(user) {
     if (redirected) return;
     redirected = true;
@@ -33,6 +33,13 @@ async function redirectByRole(user) {
             await supabase.auth.signOut();
             redirected = false;
             showError("<i class='fa-solid fa-circle-exclamation'></i> لا توجد بيانات مسجلة لهذا الحساب، تواصل مع مسؤول النظام.");
+            return;
+        }
+
+        if (!isActiveEmployeeProfile(profile)) {
+            await supabase.auth.signOut();
+            redirected = false;
+            showError("<i class='fa-solid fa-ban'></i> هذا الحساب غير نشط أو موقوف، يرجى التواصل مع إدارة الموارد البشرية.");
             return;
         }
 

@@ -92,11 +92,11 @@ profileForm.addEventListener("submit", async (e) => {
 
     if (phone !== originalPhone) {
         try {
-            const { error } = await supabase
-                .from("employees")
-                .update({ phone, updated_at: Date.now() })
-                .eq("id", currentUser.id);
+            const { data: rpcRes, error } = await supabase.rpc("update_my_profile", {
+                p_phone: phone
+            });
             if (error) throw error;
+            if (rpcRes && rpcRes.ok === false) throw new Error(rpcRes.message || "Update denied");
 
             originalPhone = phone;
             phoneUpdated = true;

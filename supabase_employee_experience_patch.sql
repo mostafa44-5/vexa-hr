@@ -270,7 +270,7 @@ CREATE OR REPLACE FUNCTION public.submit_pulse_response(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
     v_uid    UUID := auth.uid();
@@ -323,7 +323,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
     v_uid UUID := auth.uid();

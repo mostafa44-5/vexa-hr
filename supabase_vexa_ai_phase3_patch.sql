@@ -247,7 +247,7 @@ CREATE OR REPLACE FUNCTION public.kb_hybrid_search(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
     v_uid   UUID := auth.uid();

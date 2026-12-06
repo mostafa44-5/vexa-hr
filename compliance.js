@@ -1,5 +1,6 @@
 import {
-    supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, uploadFileAndGetUrl
+    supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, uploadFileAndGetUrl,
+    validateSafeUrl, parseStorageReference
 } from './supabase-init.js';
 import { runFullComplianceAudit } from './compliance-engine.js';
 
@@ -383,7 +384,7 @@ function renderDocuments() {
         <td>${esc(d.doc_name)} <small style="color:var(--text-muted);">(${esc(d.doc_type)})</small></td>
         <td dir="ltr">${esc(d.expiry_date || "--")}</td>
         <td><span class="badge ${d.status === "Verified" ? "st-ok" : (d.status === "Expired" ? "sev-critical" : "sev-high")}">${esc(d.status)}</span></td>
-        <td>${d.file_url ? `<a href="${esc(d.file_url)}" target="_blank" rel="noopener">عرض</a>` : "--"}</td>
+        <td>${d.file_url && (parseStorageReference(d.file_url) || validateSafeUrl(d.file_url)) ? `<a href="#" data-vexa-storage-ref="${esc(d.file_url)}" rel="noopener noreferrer">عرض</a>` : "--"}</td>
     </tr>`).join("") : `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">لا توجد مستندات امتثال مسجلة بعد.</td></tr>`;
 }
 
@@ -396,8 +397,14 @@ if ($("compDocForm")) {
         let fileUrl = "";
         const file = $("cdFile")?.files?.[0];
         if (file) {
-            const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
-            fileUrl = await uploadFileAndGetUrl("documents", `compliance/${empId}/${Date.now()}_${safe}`, file);
+            try {
+                const safe = file.name.replace(/[^a-zA-Z0-9.\-_]/g, "_");
+                fileUrl = await uploadFileAndGetUrl("documents", `compliance/${empId}/${Date.now()}_${safe}`, file);
+            } catch (uploadErr) {
+                console.error(uploadErr);
+                Toast.fire({ icon: "error", title: uploadErr?.message || "تعذر رفع الملف (تأكد من النوع والحجم ≤ 5MB)" });
+                return;
+            }
         }
         const { error } = await supabase.from("compliance_documents").insert({
             company_id: selectedCompanyId, emp_id: empId, emp_name: emp.name,
@@ -483,7 +490,7 @@ function renderRules() {
         <td>${esc(r.article_ref || "-")}</td>
         <td dir="ltr" style="font-size:12px;">${esc(r.effective_from)}${r.effective_to ? " → " + esc(r.effective_to) : ""}</td>
         <td><span class="badge ${r.approval_status === "approved" ? "st-ok" : (r.approval_status === "pending_review" ? "sev-high" : "sev-critical")}">${esc(r.approval_status)}</span></td>
-        <td>${r.source_url ? `<a href="${esc(r.source_url)}" target="_blank" rel="noopener">المصدر</a>` : "-"}</td>
+        <td>${validateSafeUrl(r.source_url) ? `<a href="${esc(validateSafeUrl(r.source_url))}" target="_blank" rel="noopener noreferrer">المصدر</a>` : "-"}</td>
         <td>
             ${currentProfile.role === "admin" ? `<button type="button" class="btn-sm sev-medium" data-edit-rule="${esc(r.rule_id)}">تعديل / اعتماد</button>` : "-"}
         </td>

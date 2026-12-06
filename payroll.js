@@ -1,4 +1,5 @@
 import { supabase, getSessionUser, getEmployeeProfile, signOutAndRedirect, isPermissionError } from './supabase-init.js';
+import { loadCompanyPolicy, getCompanyWorkingDates, getCompanyLeaveDates, DEFAULT_COMPANY_POLICY } from './company-policy-engine.js';
 
 const ALLOWED_ROLES = ["admin", "hr"];
 const NO_ACCESS_REDIRECT = "index.html";
@@ -32,6 +33,21 @@ let currentMonthStr = "";
 let dirtyIds = new Set();
 let isSaving = false;
 let isGenerating = false;
+let currentPayrollPolicySnapshot = null;
+let currentPayrollPolicyVersion = null;
+
+// Fetch every PostgREST page; the server's default row cap must never truncate payroll inputs.
+async function fetchAllRows(buildQuery, pageSize = 1000) {
+    const rows = [];
+    for (let from = 0; ; from += pageSize) {
+        const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+        if (error) throw error;
+        const batch = data || [];
+        rows.push(...batch);
+        if (batch.length < pageSize) break;
+    }
+    return rows;
+}
 
 // 1. التحقق من الصلاحيات
 (async () => {
@@ -109,20 +125,45 @@ async function generatePayroll(monthStr) {
         const [year, month] = monthStr.split('-').map(Number);
         const daysInMonth = new Date(year, month, 0).getDate();
         const rangeStart = `${monthStr}-01`;
-        const rangeEnd = `${monthStr}-31`;
+        const rangeEnd = `${monthStr}-${String(daysInMonth).padStart(2, '0')}`;
 
-        const [empRes, attRes, payrollRes] = await Promise.all([
-            supabase.from("employees").select("id, name, department, role, salary"),
-            supabase.from("attendance").select("emp_id").gte("date", rangeStart).lte("date", rangeEnd),
-            supabase.from("payrolls").select("records").eq("month", monthStr).maybeSingle()
+        const [employees, attendanceRows, leaveRows, holidayRows, payrollRes, policyResult] = await Promise.all([
+            fetchAllRows(() => supabase.from("employees").select("id, name, department, role, salary").order("id")),
+            fetchAllRows(() => supabase.from("attendance").select("emp_id, date").gte("date", rangeStart).lte("date", rangeEnd).order("date").order("emp_id").order("id")),
+            fetchAllRows(() => supabase.from("leaves").select("emp_id, start_date, end_date, status, type").eq("status", "مقبول نهائياً").lte("start_date", rangeEnd).gte("end_date", rangeStart)),
+            fetchAllRows(() => supabase.from("holidays").select("date").gte("date", rangeStart).lte("date", rangeEnd)),
+            supabase.from("payrolls").select("records, policy_snapshot, policy_version").eq("month", monthStr).maybeSingle(),
+            loadCompanyPolicy()
         ]);
-
-        if (empRes.error) throw empRes.error;
-        if (attRes.error) throw attRes.error;
         if (payrollRes.error) throw payrollRes.error;
+        const attendanceByEmployee = new Map();
+        attendanceRows.forEach(row => {
+            if (!row.emp_id || !row.date) return;
+            if (!attendanceByEmployee.has(row.emp_id)) attendanceByEmployee.set(row.emp_id, new Set());
+            attendanceByEmployee.get(row.emp_id).add(row.date);
+        });
+        // If a payroll was previously saved, retain the exact policy used at that time.
+        // Otherwise use the company's current policy for this first calculation.
+        const savedPolicySnapshot = payrollRes.data?.policy_snapshot || null;
+        const activePolicy = savedPolicySnapshot || policyResult.policy || DEFAULT_COMPANY_POLICY;
+        const companyHolidays = savedPolicySnapshot?.holidays || [...(policyResult.allHolidays || policyResult.holidays || []), ...(holidayRows || []).map(h => ({ holiday_date: h.date, name: h.name, is_paid: true }))];
+        currentPayrollPolicySnapshot = { ...activePolicy, holidays: companyHolidays };
+        currentPayrollPolicyVersion = Number(payrollRes.data?.policy_version || activePolicy.version || 1);
+        const workingDays = getCompanyWorkingDates(rangeStart, rangeEnd, activePolicy, companyHolidays);
+        const approvedLeaveDays = new Map();
+        leaveRows.forEach(leave => {
+            if (!leave.emp_id || !leave.start_date || !leave.end_date) return;
+            const leaveType = String(leave.type || "").trim();
+            if (leaveType.includes("بدون مرتب") || leaveType.includes("بدون راتب") || leaveType.toLowerCase().includes("unpaid")) return;
+            if (!approvedLeaveDays.has(leave.emp_id)) approvedLeaveDays.set(leave.emp_id, new Set());
+            const clippedStart = leave.start_date > rangeStart ? leave.start_date : rangeStart;
+            const clippedEnd = leave.end_date < rangeEnd ? leave.end_date : rangeEnd;
+            getCompanyLeaveDates(clippedStart, clippedEnd, activePolicy, companyHolidays)
+                .forEach(date => approvedLeaveDays.get(leave.emp_id).add(date));
+        });
 
         const emps = [];
-        (empRes.data || []).forEach(emp => {
+        (employees || []).forEach(emp => {
             if (emp.role === 'admin') return;
             emps.push({
                 id: emp.id,
@@ -140,20 +181,22 @@ async function generatePayroll(monthStr) {
         });
 
         const empIndexById = new Map(emps.map((e, i) => [e.id, i]));
-        (attRes.data || []).forEach(row => {
-            const idx = empIndexById.get(row.emp_id);
-            if (idx !== undefined) emps[idx].presentDays++;
+        emps.forEach(emp => {
+            const present = attendanceByEmployee.get(emp.id) || new Set();
+            emp.presentDays = workingDays.filter(date => present.has(date)).length;
         });
 
         const savedModifications = payrollRes.data?.records || {};
 
         payrollData = emps.map(emp => {
-            const absDays = Math.max(0, daysInMonth - emp.presentDays);
+            const present = attendanceByEmployee.get(emp.id) || new Set();
+            const approvedLeave = approvedLeaveDays.get(emp.id) || new Set();
+            const absentDays = workingDays.filter(date => !present.has(date) && !approvedLeave.has(date)).length;
             const dayValue = emp.basicSalary / 30;
-            const absDeduction = absDays * dayValue;
+            const absDeduction = absentDays * dayValue;
 
             const saved = savedModifications[emp.id] || {};
-            emp.absentDays = absDays;
+            emp.absentDays = absentDays;
             emp.absentDeduction = Math.round(absDeduction);
             emp.bonus = Number(saved.bonus) || 0;
             emp.loan = Number(saved.loan) || 0;
@@ -301,6 +344,14 @@ if (savePayrollBtn) {
                 p_updated_at: Date.now()
             });
             if (error) throw error;
+            // Store a policy snapshot with the payroll month so later policy changes
+            // cannot silently rewrite the basis of a previously processed payroll.
+            const snapshotRes = await supabase.from("payrolls").update({
+                policy_snapshot: currentPayrollPolicySnapshot || DEFAULT_COMPANY_POLICY,
+                policy_version: currentPayrollPolicyVersion || 1,
+                calculated_at: new Date().toISOString()
+            }).eq("month", currentMonthStr);
+            if (snapshotRes.error) throw snapshotRes.error;
 
             dirtyIds.clear();
             markDirty();
